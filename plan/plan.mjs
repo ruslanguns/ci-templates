@@ -139,10 +139,10 @@ export function plan(source) {
   const { runners, jobs, files, mib } = measure(source);
   return [
     '### Release resource limits',
-    jobs + ' jobs. Combined job timeouts by runner:',
+    jobs + (jobs === 1 ? ' job.' : ' jobs.') + ' Combined job timeouts by runner:',
     ...Array.from(runners, ([runner, minutes]) => '- ' + runner + ': ' + minutes + ' min'),
     '',
-    'Temporary uploads: at most ' + files + ' files, ' + mib + ' MiB before compression, retained for one day.',
+    'Temporary uploads: at most ' + files + (files === 1 ? ' file, ' : ' files, ') + mib + ' MiB before compression, retained for one day.',
     'These are declared limits. Check remaining account minutes, storage and spending controls separately.',
   ].join('\n');
 }

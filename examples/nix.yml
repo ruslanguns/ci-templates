@@ -1,0 +1,23 @@
+name: Nix checks
+on:
+  pull_request:
+    branches: [main]
+    paths: ['flake.*', 'justfile', 'Justfile', 'nix/**', '.github/workflows/nix.yml']
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: ${{ !github.event.pull_request.draft && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: example/ci-templates/nix-check@v1.0.0
+        with:
+          recipe: check

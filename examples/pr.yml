@@ -1,0 +1,41 @@
+name: Pull request checks
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    if: ${{ !github.event.pull_request.draft && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: example/ci-templates/setup-js@v1.0.0
+        with:
+          node: '24'
+      - id: profile
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -f ci.json ]; then
+            node -e 'if (require("./ci.json").pr) console.log("base=" + process.env.BASE)' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: example/ci-templates/pr-check@v1.0.0
+        with:
+          workflows: 'true'
+          base: ${{ steps.profile.outputs.base }}
+      - if: steps.profile.outputs.base != ''
+        uses: example/ci-templates/pr-tests@v1.0.0
+        with:
+          base: ${{ steps.profile.outputs.base }}
