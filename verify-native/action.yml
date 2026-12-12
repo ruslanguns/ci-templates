@@ -1,0 +1,19 @@
+name: Verify native installer
+description: Verify the platform signature and notarization of one native installer
+inputs:
+  path:
+    description: Workspace-relative installer path, or a pattern in its final path component
+    required: true
+  require-outer-signing:
+    description: On macOS, also require the outer pkg installer signature
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Verify native installer
+      shell: bash
+      env:
+        VERIFY_NATIVE_PATH: ${{ inputs.path }}
+        VERIFY_NATIVE_REQUIRE_OUTER: ${{ inputs.require-outer-signing }}
+      run: node "$GITHUB_ACTION_PATH/verify.mjs"

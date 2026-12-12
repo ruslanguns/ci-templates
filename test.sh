@@ -17,4 +17,5 @@ for override in COVERED=false MANUAL_TESTS=false TESTED_SHA=invalid GITHUB_REF=r
 done
 echo 'Candidate guard passed.'
 
-node --test plan/plan.test.mjs artifact/prepare-upload.test.mjs
+node --test ./*/*.test.mjs
+bash publish-image/test.sh
