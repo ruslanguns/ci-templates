@@ -1,0 +1,30 @@
+name: Verify WebExtension packages
+description: Check a bounded set of browser ZIPs and produce a checksum file on Linux.
+inputs:
+  packages:
+    description: JSON map from browser to a file and optional browser-specific settings key
+    required: true
+  version:
+    description: Exact version expected in every manifest
+    required: true
+  max-mib:
+    description: Maximum combined ZIP size and maximum expanded size per package
+    required: true
+outputs:
+  checksums:
+    description: Path to the verified SHA-256 list
+    value: ${{ steps.verify.outputs.checksums }}
+runs:
+  using: composite
+  steps:
+    - id: verify
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        VERSION: ${{ inputs.version }}
+        MAX_MIB: ${{ inputs.max-mib }}
+      run: |
+        set -euo pipefail
+        output=$(mktemp "$RUNNER_TEMP/extension-checksums.XXXXXXXX")
+        python3 "$GITHUB_ACTION_PATH/verify.py" --packages "$PACKAGES" --version "$VERSION" --max-mib "$MAX_MIB" > "$output"
+        printf 'checksums=%s\n' "$output" >> "$GITHUB_OUTPUT"
