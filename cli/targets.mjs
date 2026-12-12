@@ -9,15 +9,20 @@ export const head = () => git('rev-parse', 'HEAD');
 const hash = data => createHash('sha256').update(data).digest('hex');
 export const clean = () => !git('status', '--porcelain', '--untracked-files=normal');
 
-export function changed(base) {
+export function defaultBase() {
+  try { return git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD'); }
+  catch { return undefined; }
+}
+
+export function changed(base = defaultBase()) {
+  if (!base) return null;
   try {
-    const from = base || git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD');
+    const from = base;
     const commit = git('rev-parse', '--verify', '--end-of-options', from + '^{commit}');
     return [...new Set([git('diff', '--name-only', '--no-renames', '-z', commit, '--'),
       git('ls-files', '--others', '--exclude-standard', '-z')].flatMap(s => s.split('\0')).filter(Boolean))];
   } catch {
-    if (base) throw new Error('Cannot resolve comparison base');
-    return null;
+    throw new Error('Cannot resolve comparison base');
   }
 }
 
