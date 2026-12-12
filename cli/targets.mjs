@@ -26,18 +26,26 @@ export function changed(base = defaultBase()) {
   }
 }
 
-export function affected({ targets, ignore = [] }, files) {
+export function affectedPaths({ targets, ignore = [] }, files) {
   const all = Object.keys(targets);
-  if (!files) return all;
-  const needed = new Set();
+  const fallback = () => new Map(all.map(name => [name, null]));
+  if (!files) return fallback();
+  const needed = new Map();
   for (const file of files) {
     if (ignore.some(pattern => matchesGlob(file, pattern))) continue;
     const owners = all.filter(name => targets[name].paths.some(pattern => matchesGlob(file, pattern)) &&
       !targets[name].exclude?.some(pattern => matchesGlob(file, pattern)));
-    if (!owners.length) return all;
-    for (const name of owners) needed.add(name);
+    if (!owners.length) return fallback();
+    for (const name of owners) {
+      if (!needed.has(name)) needed.set(name, []);
+      needed.get(name).push(file);
+    }
   }
-  return [...needed].sort();
+  return needed;
+}
+
+export function affected(profile, files) {
+  return [...affectedPaths(profile, files).keys()].sort();
 }
 
 function bash() {

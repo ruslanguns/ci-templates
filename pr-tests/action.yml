@@ -1,0 +1,13 @@
+name: Run affected checks
+description: Execute the consumer's quick checks after preparing selected tools
+inputs:
+  base:
+    description: Same comparison commit used for pr-check
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PR_BASE: ${{ inputs.base }}
+      run: node "$GITHUB_ACTION_PATH/../cli/pr.mjs" run
