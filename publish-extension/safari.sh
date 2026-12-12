@@ -8,7 +8,7 @@ zip=$2 version=$3
 case "$mode" in
   export) [[ $# == 4 && $4 == /* && ! -e $4 && ! -L $4 ]]; output=$4 ;;
   submit)
-    [[ $# == 4 && $CONFIRM_VERSION == "$version" && -s $4 && -s $ASC_KEY_PATH ]]
+    [[ $# == 4 && $CONFIRM_VERSION == "$version" && ( -d $4 || -s $4 ) && -s $ASC_KEY_PATH ]]
     notes=$4
     command -v fastlane >/dev/null
     ;;
@@ -29,6 +29,11 @@ if ! xcrun --find "$tool" >/dev/null 2>&1; then tool=safari-web-extension-conver
 xcrun "$tool" "$PWD/extension" --project-location "$PWD/native" \
   --app-name "$name" --bundle-identifier "$SAFARI_BUNDLE_ID" \
   --macos-only --swift --copy-resources --no-open --no-prompt
+if [[ ${SAFARI_USE_EXTENSION_ICON:-} == true ]]; then
+  catalog=$(find native -type d -name AppIcon.appiconset -print)
+  [[ -d $catalog ]]
+  node "$here/safari-icon.mjs" "$PWD/extension" "$catalog"
+fi
 project=$(find native -name '*.xcodeproj' -print -quit)
 test -n "$project"
 xcodebuild -project "$project" -scheme "$name" -configuration Release \
@@ -38,6 +43,9 @@ xcodebuild -project "$project" -scheme "$name" -configuration Release \
   MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$version" archive
 app=$(find app.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -print -quit)
 test -n "$app"
+if [[ ${SAFARI_USE_EXTENSION_ICON:-} == true ]]; then
+  test -s "$app/Contents/Resources/AppIcon.icns"
+fi
 plist="$app/Contents/Info.plist"
 test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$SAFARI_BUNDLE_ID"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
@@ -78,10 +86,15 @@ if [[ $mode == export ]]; then
   echo "Verified Safari installer: $output"
   exit 0
 fi
-mkdir -p metadata/default
-cp "$notes" metadata/default/release_notes.txt
+if [[ -d $notes ]]; then
+  metadata=$notes
+else
+  metadata=$PWD/metadata
+  mkdir -p "$metadata/default"
+  cp "$notes" "$metadata/default/release_notes.txt"
+fi
 export FASTLANE_SKIP_UPDATE_CHECK=1 FASTLANE_OPT_OUT=1
 fastlane deliver --pkg "$1" --platform osx --app_identifier "$SAFARI_BUNDLE_ID" \
-  --api_key_path "$ASC_KEY_PATH" --app_version "$version" --metadata_path "$PWD/metadata" \
+  --api_key_path "$ASC_KEY_PATH" --app_version "$version" --metadata_path "$metadata" \
   --skip_screenshots true --submit_for_review true --automatic_release true \
   --precheck_include_in_app_purchases false --force true

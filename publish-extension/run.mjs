@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyManifest } from '../release-manifest/manifest.mjs';
+import { listing } from './listing.mjs';
 import { temporaryToken } from './chrome.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -95,6 +96,7 @@ async function main() {
   try {
     let result = { state: 'verified' };
     const inputs = mode === 'status' ? {} : await prepare(root, env);
+    if (mode === 'submit' && env.STORE_LISTING_DIR) inputs.metadata = listing(env.STORE_LISTING_DIR, version);
     if (mode !== 'verify') {
       const adapter = await import('./' + store + '.mjs');
       result = await adapter[store]({ mode, version, env, ...inputs });

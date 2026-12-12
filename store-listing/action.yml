@@ -1,0 +1,36 @@
+name: Check extension store listings
+description: Validate localized copy and screenshots against the release and print Chrome dashboard fields
+inputs:
+  directory:
+    description: Folder containing listing.json and screenshots
+    default: store
+  version:
+    description: Extension version without a leading v
+    required: true
+  chrome:
+    description: Built Chrome extension directory
+  safari:
+    description: Built Safari extension directory for a macOS catalog check
+  project:
+    description: Generated Xcode project root (macOS only)
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LISTING: ${{ inputs.directory }}
+        VERSION: ${{ inputs.version }}
+        CHROME: ${{ inputs.chrome }}
+        SAFARI: ${{ inputs.safari }}
+        PROJECT: ${{ inputs.project }}
+      run: |
+        tools="$GITHUB_ACTION_PATH/../publish-extension"
+        if [[ -n $CHROME && -z $SAFARI && -z $PROJECT ]]; then
+          node "$tools/listing.mjs" "$LISTING" "$VERSION" "$CHROME"
+        else
+          [[ -z $CHROME && -n $SAFARI && -d $PROJECT && $RUNNER_OS == macOS ]]
+          [[ $(node -p "require(require('node:path').resolve(process.argv[1], 'manifest.json')).version" "$SAFARI") == "$VERSION" ]]
+          catalog=$(find "$PROJECT" -type d -name AppIcon.appiconset -print)
+          [[ -d $catalog ]]
+          node "$tools/safari-icon.mjs" "$SAFARI" "$catalog"
+        fi

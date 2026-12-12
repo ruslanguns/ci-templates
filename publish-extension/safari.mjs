@@ -1,3 +1,4 @@
+import { fastlaneMetadata } from './listing.mjs';
 import { assertion } from './api.mjs';
 import { createPrivateKey, sign } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -30,7 +31,7 @@ function jwt(key) {
   }, data => sign('sha256', data, { key: signingKey, dsaEncoding: 'ieee-p1363' }));
 }
 
-export async function safari({ mode, version, file, env = process.env, request = fetch, notes }) {
+export async function safari({ mode, version, file, env = process.env, request = fetch, notes, metadata }) {
   const { ASC_KEY_PATH: path, SAFARI_BUNDLE_ID: bundle, APPLE_TEAM_ID: team } = env;
   const local = Object.hasOwn(env, 'ASC_PASS_PREFIX');
   if (local && (mode !== 'status' || env.GITHUB_ACTIONS || path)) {
@@ -77,6 +78,10 @@ export async function safari({ mode, version, file, env = process.env, request =
   if (mode === 'status') return { state: record ? 'draft' : 'absent' };
   if (mode !== 'submit' || process.platform !== 'darwin' || !/^[A-Z0-9]{10}$/.test(team || '') || !notes) {
     throw new Error('Safari submission requires macOS, APPLE_TEAM_ID and release notes');
+  }
+  if (metadata) {
+    notes += '.localized';
+    fastlaneMetadata(metadata, notes);
   }
   execFileSync('bash', [fileURLToPath(new URL('safari.sh', import.meta.url)), 'submit', file, version, notes],
     { env, stdio: 'inherit', timeout: 1200000 });

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check [localized store listings](docs/stores.md#localized-listings), sync Firefox and prepare Safari metadata and app icons.
+
 - Resolve Firefox listing IDs for upload validation and identify the store step that failed.
 
 - Export and verify a signed [Safari installer](docs/stores.md) before publishing.

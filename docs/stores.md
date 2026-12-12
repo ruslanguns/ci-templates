@@ -57,3 +57,13 @@ For local use run `node ../ci-templates/publish-extension/run.mjs` from the app 
 Before publication, run `bash publish-extension/safari.sh export "$PWD/app-safari.zip" 1.2.3 "$PWD/app.pkg"` on the configured Mac. Set the app name, bundle ID and team above. Override `SAFARI_EXTENSION_ID` if the extension suffix differs from `.Extension`. This checks both signed bundles and the installer without fastlane or an upload. Use a new output path.
 
 For local Safari `status`, set `ASC_PASS_PREFIX` instead of `ASC_KEY_PATH`. The process reads `issuer-id`, `distribution/key-id` and `distribution/private-key` under that password-store prefix in memory. An existing version such as `1.0` may return `draft`. A different open draft returns `blocked`. Resolve the listing before submitting. Pass access is disabled on Actions and for submissions.
+
+## Localized listings
+
+Run `store-listing` with `version` and `chrome: dist/chrome` after packaging. It checks every packaged locale, permission explanation, icon and 1280 × 800 PNG, then adds Chrome dashboard copy to the job summary. The default directory is `store`. Run the same check locally with `node ../ci-templates/publish-extension/listing.mjs store 1.2.3 dist/chrome`.
+
+Set `STORE_LISTING_DIR=store` on delivery to opt in. Only `submit` writes metadata. Firefox syncs translations, notes and missing gallery entries. Existing images are identified by their translated captions. Review replacements manually. Safari uses localized fastlane files and leaves native screenshots untouched. Set `SAFARI_USE_EXTENSION_ICON=true` to populate all ten Mac icon slots from the largest packaged icon. Prefer a 1024 px source.
+
+The directory contains `listing.json` with version, name, HTTPS homepage, support and privacy URLs, screen names and locales. Each locale supplies a folder, subtitle, summary, keywords, notes, paragraphs, captions and permission explanations. Paragraphs accept a string or `{"default":"…","safari":"…"}`. Place PNGs in `screenshots/<folder>/<screen>.png`.
+
+On an existing Mac test runner, pass `version`, `safari: dist/safari` and `project` instead of `chrome` after generating the Xcode project. This exercises the same catalog step before the unsigned build.
