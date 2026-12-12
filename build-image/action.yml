@@ -1,0 +1,37 @@
+name: Build a local OCI image
+description: Build once on the current runner and verify the source revision before testing.
+inputs:
+  image:
+    description: Repository name without a tag
+    required: true
+  version:
+    description: Version without the tag prefix, also passed as the VERSION build argument
+    required: true
+  dockerfile:
+    description: Dockerfile relative to the workspace
+    default: Dockerfile
+  reuse:
+    description: Recover a previously pushed image for this revision and smoke-test its ID again
+    default: 'false'
+  context:
+    description: Build context relative to the workspace
+    default: .
+outputs:
+  reference:
+    description: Versioned local reference
+    value: ${{ steps.build.outputs.reference }}
+  id:
+    description: Immutable local image ID for smoke tests
+    value: ${{ steps.build.outputs.id }}
+runs:
+  using: composite
+  steps:
+    - id: build
+      shell: bash
+      env:
+        REUSE: ${{ inputs.reuse }}
+        IMAGE: ${{ inputs.image }}
+        VERSION: ${{ inputs.version }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+        CONTEXT: ${{ inputs.context }}
+      run: bash "$GITHUB_ACTION_PATH/build.sh"

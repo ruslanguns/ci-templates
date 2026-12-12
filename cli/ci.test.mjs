@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { consumers } from './pr.mjs';
+import { affected, build } from './targets.mjs';
+import { usage, reserve } from './usage.mjs';
+
+test('reserve the full batch including failed jobs and live transfers, fail closed on gaps', () => {
+  const prior = { id: 1, path: 'release.yml', head_sha: 'abc', status: 'completed', conclusion: 'failure' };
+  const job = { id: 11, labels: ['windows-2022'], started_at: '2026-03-01T10:00:00Z',
+    completed_at: '2026-03-01T10:01:01Z', status: 'completed', conclusion: 'failure' };
+  const api = path => {
+    if (path.includes('/runs?')) return { total_count: 2, workflow_runs: [prior, { ...prior, id: 2, status: 'in_progress' }] };
+    if (path.includes('/artifacts?')) return { total_count: 2, artifacts: [
+      { id: 7, expired: false, size_in_bytes: 100 }, { id: 8, expired: true, size_in_bytes: 1 << 24 },
+    ] };
+    assert.match(path, /runs\/1\/jobs\?filter=all/);
+    return { total_count: 1, jobs: [job] };
+  };
+  const read = () => usage({ repo: 'example/app', workflow: prior.path, sha: 'abc', runId: '2', api });
+  const used = read();
+  const demand = { minutes: { windows: 5 }, mib: 3 };
+  const limits = { minutes: { windows: 7 }, liveMiB: 4 };
+  assert.deepEqual(used.minutes, { windows: 2 });
+  assert.equal(used.liveMiB, 1);
+  assert.throws(() => reserve(used, demand, limits), /recovery/);
+  reserve(used, demand, limits, true);
+  assert.throws(() => reserve(used, demand, { ...limits, liveMiB: 3 }, true), /artifact/);
+  assert.throws(() => reserve(used, demand, { ...limits, minutes: { windows: 6 } }, true), /Monthly/);
+  prior.conclusion = 'success';
+  assert.throws(() => reserve(read(), demand, limits, true), /Already released/);
+  job.labels = [];
+  assert.throws(read, /account/);
+});
+
+test('shared paths select all owners, unclassified changes never skip a target', () => {
+  const targets = { a: { paths: ['src/**', 'api/**'], exclude: ['src/b/**'] }, b: { paths: ['src/b/**', 'api/**'] } };
+  const select = files => affected({ targets, ignore: ['docs/**'] }, files);
+  assert.deepEqual(select(['docs/guide.md']), []);
+  assert.deepEqual(select(['src/b/file']), ['b']);
+  const graph = ['app', 'view', 'api', 'other'].map((name, i) => ({ name, dir: name, deps: [['view'], ['api'], [], []][i] }));
+  assert.deepEqual(consumers(graph, ['api/source']), graph.slice(0, 3));
+  assert.deepEqual(consumers(graph, ['view/source']), graph.slice(0, 2));
+  assert.deepEqual(consumers(graph, ['deleted/source']), graph);
+  for (const files of [null, ['api/types'], ['config']]) assert.deepEqual(select(files), ['a', 'b']);
+});
+
+test('candidate reuse requires a clean source and unchanged output bytes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'candidate-'));
+  const original = process.cwd();
+  t.after(() => { process.chdir(original); rmSync(dir, { recursive: true, force: true }); });
+  process.chdir(dir);
+  const git = (...args) => execFileSync('git', args, { stdio: 'pipe' });
+  git('init', '-q');
+  writeFileSync('.gitignore', 'app.bin\n');
+  git('add', '.gitignore');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture');
+  const target = { build: [process.execPath, '-e', "require('node:fs').writeFileSync('app.bin','ok')"], outputs: ['app.bin'] };
+  const run = () => build('app', target, { candidate: true });
+  const first = run();
+  assert.equal(run().reused, true);
+  writeFileSync('app.bin', 'tampered');
+  const rebuilt = run();
+  assert.ok(!rebuilt.reused);
+  assert.deepEqual(rebuilt.outputs, first.outputs);
+  writeFileSync('untracked', 'changed');
+  assert.throws(run, /isolate/);
+});

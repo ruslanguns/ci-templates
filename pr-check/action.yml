@@ -1,0 +1,26 @@
+name: Check tracked sources
+description: Scan the committed tree for secrets and optionally lint workflows on Linux x64
+inputs:
+  workflows:
+    description: Also lint GitHub workflows
+    default: 'false'
+  base:
+    description: Optional base commit for the consumer's quick checks (Node 22.20+)
+    default: ''
+outputs:
+  groups:
+    description: JSON list of affected groups
+    value: ${{ steps.select.outputs.groups }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CHECK_WORKFLOWS: ${{ inputs.workflows }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"
+    - id: select
+      if: inputs.base != ''
+      shell: bash
+      env:
+        PR_BASE: ${{ inputs.base }}
+      run: node "$GITHUB_ACTION_PATH/../cli/pr.mjs" plan

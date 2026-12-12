@@ -1,0 +1,13 @@
+name: Run the platform signing adapter
+description: Supply a temporary signing file to a trusted consumer script and remove it on exit
+inputs:
+  script:
+    description: Reviewed workspace-relative PowerShell or Bash script
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SIGN_SCRIPT: ${{ inputs.script }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"

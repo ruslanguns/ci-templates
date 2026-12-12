@@ -1,0 +1,29 @@
+name: Publish a tested OCI image
+description: Push a signed-off local image once and verify the remote platform image
+inputs:
+  reference:
+    description: Fully qualified image repository and tag
+    required: true
+  id:
+    description: Local image ID that passed the smoke test
+    required: true
+  revision:
+    description: Source revision recorded in the OCI revision label
+    required: true
+outputs:
+  digest:
+    description: Verified remote manifest digest
+    value: ${{ steps.publish.outputs.digest }}
+  reference:
+    description: Immutable repository reference with registry digest
+    value: ${{ steps.publish.outputs.reference }}
+runs:
+  using: composite
+  steps:
+    - id: publish
+      shell: bash
+      env:
+        REFERENCE: ${{ inputs.reference }}
+        TESTED_ID: ${{ inputs.id }}
+        REVISION: ${{ inputs.revision }}
+      run: bash "$GITHUB_ACTION_PATH/publish.sh"

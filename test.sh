@@ -16,3 +16,6 @@ for override in COVERED=false MANUAL_TESTS=false TESTED_SHA=invalid GITHUB_REF=r
   fi
 done
 echo 'Candidate guard passed.'
+
+node --test ./*/*.test.mjs
+bash publish-image/test.sh

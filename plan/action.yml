@@ -1,0 +1,32 @@
+name: Check release resource limits
+description: Validate the current manual workflow before starting dependent jobs.
+inputs:
+  runner-minutes:
+    description: JSON object mapping allowed runner labels to total job timeout minutes
+    required: true
+  artifact-mib:
+    description: Maximum combined size of temporary files in MiB before compression
+    required: true
+  monthly:
+    description: Also reserve this batch against the consumer repository policy
+    default: 'false'
+  recovery:
+    description: Prior incomplete attempt inspected and recovery approved
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        workflow=${GITHUB_WORKFLOW_REF#"$GITHUB_REPOSITORY/"}
+        workflow=${workflow%%@*}
+        [[ "$workflow" == .github/workflows/* ]]
+        npm ci --prefix "$GITHUB_ACTION_PATH" --ignore-scripts --no-audit --no-fund --fetch-retries=0
+        node "$GITHUB_ACTION_PATH/plan.mjs" "$workflow"
+    - if: inputs.monthly == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RECOVERY: ${{ inputs.recovery }}
+      run: node "$GITHUB_ACTION_PATH/../cli/ci.mjs" guard
