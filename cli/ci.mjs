@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { plan, measure } from '../plan/plan.mjs';
-import { affected, changed, clean, head, build, execute, toolVersion } from './targets.mjs';
+import { affected, changed, defaultBase, clean, head, build, execute, toolVersion } from './targets.mjs';
 import { detect } from './init.mjs';
 import { usage, reserve, gh } from './usage.mjs';
 
@@ -42,17 +42,19 @@ function main() {
     if (missing.length) throw new Error('Missing tools: ' + missing.join(', '));
     return;
   }
-  const selected = affected(profile, changed(values.base));
+  const base = values.base ?? defaultBase();
+  const selected = affected(profile, changed(base));
   if (command === 'build' || command === 'check') {
     const names = values.target ? [values.target] : selected;
     if (names.some(name => !Object.hasOwn(targets, name))) throw new Error('Unknown target');
     if (!names.length) return console.log('No affected targets');
     if (command === 'check') {
-      const checks = profile.check ? [profile.check] : names.map(n => targets[n].check);
+      const checks = profile.checkBase && !base ? [profile.checkAll] :
+        profile.check ? [profile.check] : names.map(n => targets[n].check);
       if (checks.some(c => !Array.isArray(c))) throw new Error('Configure local checks for all selected targets');
       for (const encoded of new Set(checks.map(c => JSON.stringify(c)))) {
         const args = JSON.parse(encoded);
-        if (profile.checkBase && values.base) args.push('--base', values.base);
+        if (profile.checkBase && base) args.push('--base', base);
         if (values['dry-run']) print(args);
         else execute(args);
       }
