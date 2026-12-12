@@ -35,10 +35,16 @@ function stateOf(value) {
 export async function chrome({ mode, version, file, env = process.env, request = fetch }) {
   const { CHROME_PUBLISHER_ID: publisher, CHROME_EXTENSION_ID: id } = env;
   if (![publisher, id].every(v => v && /^[\w-]+$/.test(v))) throw new Error('Invalid Chrome identifiers');
-  const token = await accessToken(request, env.CHROME_SERVICE_ACCOUNT_JSON);
+  const temporary = Object.hasOwn(env, 'CHROME_ACCESS_TOKEN');
+  if (temporary && (mode !== 'status' || env.CHROME_SERVICE_ACCOUNT_JSON ||
+      !env.CHROME_ACCESS_TOKEN || /[^\x21-\x7e]/.test(env.CHROME_ACCESS_TOKEN))) {
+    throw new Error('Expected only a temporary Chrome token for status');
+  }
+  const token = temporary ? env.CHROME_ACCESS_TOKEN : await accessToken(request, env.CHROME_SERVICE_ACCOUNT_JSON);
   const path = '/v2/publishers/' + publisher + '/items/' + id;
   const auth = { authorization: 'Bearer ' + token };
   const current = await json(request, api + path + ':fetchStatus', { headers: auth });
+  if (temporary && current.itemId !== id) throw new Error('Unexpected Chrome item');
   const live = current.publishedItemRevisionStatus;
   const pending = current.submittedItemRevisionStatus;
   const matches = revision => revision?.distributionChannels?.some(c => c.crxVersion === version);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check [Chrome Web Store status](docs/stores.md) with a short-lived read-only token.
+
 - [Sign and deliver browser extensions](docs/stores.md) to Chrome, Firefox and Safari from a verified GitHub release.
 
 - Find [quick answers](docs/help.md) or open a short GitHub form for help, bugs and feature requests.

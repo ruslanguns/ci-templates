@@ -11,6 +11,10 @@ test('require an explicit target, a plain version and the trusted primary signer
   const fp = 'A'.repeat(40);
   const env = { STORE: 'safari', VERSION: '1.2.3', GITHUB_REPOSITORY: 'example/app', PREFIX: 'app', FINGERPRINT: fp };
   validate(env);
+  const temporary = { ...env, STORE: 'chrome', MODE: 'status', CHROME_ACCESS_TOKEN: 'fixture' };
+  validate(temporary);
+  assert.throws(() => validate({ ...temporary, MODE: 'submit' }));
+  assert.throws(() => validate({ ...temporary, STORE: 'firefox' }));
   assert.throws(() => validate({ ...env, STORE: '../other' }));
   assert.throws(() => validate({ ...env, VERSION: '1.2.3/../main' }));
   const status = '[GNUPG:] VALIDSIG subkey 2026-01-01 1 0 4 0 1 10 00 ' + fp;

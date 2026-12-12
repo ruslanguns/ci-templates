@@ -109,3 +109,45 @@ test('fails closed when the upload version is not the requested version', async 
   assert.equal(request.calls.length, 3);
   assert.ok(request.calls.every(({ url }) => !url.endsWith(':publish')));
 });
+
+test('temporary token permits only fetchStatus and skips JSON exchange', async () => {
+  const request = mockRequest({ statusBody: { itemId: 'extension', publishedItemRevisionStatus: {
+    state: 'PUBLISHED', distributionChannels: [{ crxVersion: '1.2.3' }],
+  } } });
+  const trial = { ...env, CHROME_SERVICE_ACCOUNT_JSON: '', CHROME_ACCESS_TOKEN: 'fixture' };
+  const result = await chrome({ mode: 'status', version: '1.2.3', env: trial, request });
+  assert.equal(result.state, 'published');
+  assert.equal(request.calls.length, 1);
+  const [{ url, init }] = request.calls;
+  assert.equal(url, 'https://chromewebstore.googleapis.com/v2/publishers/publisher/items/extension:fetchStatus');
+  assert.equal(init.method ?? 'GET', 'GET');
+  assert.equal(init.headers.authorization, 'Bearer fixture');
+});
+
+test('rejects empty or mixed temporary credentials and submission before any request', async () => {
+  const request = mockRequest({});
+  const trial = { ...env, CHROME_SERVICE_ACCOUNT_JSON: '', CHROME_ACCESS_TOKEN: 'fixture' };
+  for (const [mode, config] of [
+    ['status', { ...trial, CHROME_ACCESS_TOKEN: '' }],
+    ['status', { ...trial, CHROME_ACCESS_TOKEN: '   ' }],
+    ['status', { ...env, CHROME_ACCESS_TOKEN: 'fixture' }],
+    ['status', { ...env, CHROME_ACCESS_TOKEN: '' }],
+    ['submit', trial],
+  ]) {
+    await assert.rejects(chrome({ mode, env: config, request }), /temporary Chrome token/);
+  }
+  assert.equal(request.calls.length, 0);
+});
+
+test('a failed or mismatched Chrome lookup never retries or discloses the response', async () => {
+  const trial = { ...env, CHROME_SERVICE_ACCOUNT_JSON: '', CHROME_ACCESS_TOKEN: 'fixture' };
+  for (const [status, message] of [[401, 'Store request failed (HTTP 401)'], [200, 'Unexpected Chrome item']]) {
+    let calls = 0;
+    const request = async () => {
+      calls++;
+      return response({ itemId: 'different', detail: 'private' }, status);
+    };
+    await assert.rejects(chrome({ mode: 'status', env: trial, request }), { message });
+    assert.equal(calls, 1);
+  }
+});

@@ -11,7 +11,11 @@ const run = (bin, args, opts = {}) => execFileSync(bin, args, {
   encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 45000, ...opts,
 });
 
-export function validate({ STORE, VERSION, MODE = 'verify', PREFIX, FINGERPRINT, GITHUB_REPOSITORY }) {
+export function validate(env) {
+  const { STORE, VERSION, MODE = 'verify', PREFIX, FINGERPRINT, GITHUB_REPOSITORY } = env;
+  if (Object.hasOwn(env, 'CHROME_ACCESS_TOKEN') && (STORE !== 'chrome' || MODE !== 'status')) {
+    throw new Error('Temporary Chrome tokens are restricted to Chrome status');
+  }
   if (!stores.includes(STORE) || !['verify', 'status', 'submit'].includes(MODE) ||
       !/^\d+\.\d+\.\d+$/.test(VERSION ?? '') || !/^[a-zA-Z0-9][\w.-]+$/.test(PREFIX ?? '') ||
       !/^[A-F0-9]{40}$/.test(FINGERPRINT ?? '') ||

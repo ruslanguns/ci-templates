@@ -42,8 +42,10 @@ Use separate protected environments. Never expose publishing credentials to pull
 
 | Store | Setup |
 | --- | --- |
-| [Chrome](https://developer.chrome.com/docs/webstore/api) | Authorize a service account, then set `CHROME_SERVICE_ACCOUNT_JSON`, `CHROME_PUBLISHER_ID` and `CHROME_EXTENSION_ID`. If upload processing continues asynchronously, check the dashboard before retrying. |
+| [Chrome](https://developer.chrome.com/docs/webstore/api) | Set `CHROME_PUBLISHER_ID` and `CHROME_EXTENSION_ID`. Use `CHROME_SERVICE_ACCOUNT_JSON` for submission or status. For status alone, see below. |
 | [Firefox](https://mozilla.github.io/addons-server/topics/api/addons.html) | Set `AMO_ISSUER`, `AMO_SECRET` and `FIREFOX_ADDON_ID`. The source ZIP comes from the release tag. Include reproducible build instructions and the lockfile in Git. |
 | [Safari](https://docs.fastlane.tools/actions/deliver/) | On a trusted Mac use Xcode, the existing app and extension IDs, automatic signing, installer certificates and fastlane. Set `SAFARI_APP_NAME`, `SAFARI_BUNDLE_ID`, `APPLE_TEAM_ID` and `ASC_KEY_PATH` pointing to an absolute [fastlane API key JSON](https://docs.fastlane.tools/app-store-connect-api/). Existing App Store metadata must be ready for review. |
+
+For Chrome `status`, pass a short-lived `CHROME_ACCESS_TOKEN` with the [chromewebstore.readonly scope](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus) instead of JSON. The action checks the item ID with one request. Empty tokens, mixed credentials and failed lookups stop the job. Omit the token variable entirely for other modes or JSON authentication.
 
 For local use run `node ../ci-templates/publish-extension/run.mjs` from the app with `GITHUB_REPOSITORY=owner/repo`, `STORE`, `VERSION`, `PREFIX`, `FINGERPRINT` and `MODE`. Safari packages the validated extension, checks the signed installer and submits with automatic release after approval. Rehearsal validates the ZIP only. A successful submission is distinct from a live listing.
