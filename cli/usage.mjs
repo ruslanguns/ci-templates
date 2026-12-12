@@ -103,7 +103,7 @@ export async function timings(repo, id, api = gh) {
   };
 }
 
-export function reserve(used, demand, limits, recovery) {
+export function reserveCapacity(used, demand, limits) {
   for (const [os, minutes] of Object.entries(demand.minutes)) {
     const cap = limits.minutes?.[os];
     if (!Number.isSafeInteger(cap) || cap < minutes + (used.minutes[os] ?? 0)) {
@@ -113,6 +113,10 @@ export function reserve(used, demand, limits, recovery) {
   if (!Number.isSafeInteger(limits.liveMiB) || used.liveMiB + demand.mib > limits.liveMiB) {
     throw new Error('Live artifact budget insufficient');
   }
+}
+
+export function reserve(used, demand, limits, recovery) {
+  reserveCapacity(used, demand, limits);
   if (used.previous.some(run => run.result === 'success')) throw new Error('Already released this commit');
   if (used.previous.length && !recovery) throw new Error('Inspect the previous attempt and confirm recovery');
 }
