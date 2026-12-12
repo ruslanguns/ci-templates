@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="336" viewBox="0 0 1200 336" role="img" aria-labelledby="name desc">
+  <title id="name">ci-templates · GitHub Actions</title>
+  <desc id="desc">A commit splits into three check paths. Successful checks rejoin before a manual release.</desc>
+  <defs>
+    <linearGradient id="ink" x2="1" y2=".35">
+      <stop stop-color="#0b1120"/><stop offset="1" stop-color="#101c2c"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#4be7c4" stop-opacity=".13"/><stop offset="1" stop-color="#4be7c4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="track">
+      <stop stop-color="#5a89ff"/><stop offset=".48" stop-color="#75ceff"/><stop offset="1" stop-color="#6df2cb"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1.1" fill="#9ebad4" opacity=".21"/>
+    </pattern>
+    <g id="pass" stroke-width="2.6">
+      <rect x="-23" y="-23" width="46" height="46" rx="14" fill="#122536" stroke="currentColor"/>
+      <path d="M-9 0l6 6L10-7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path id="route" d="M640 166h39c58 0 41-90 100-90h118c59 0 42 90 100 90h87"/>
+  </defs>
+  <rect width="1200" height="336" rx="22" fill="url(#ink)"/>
+  <rect x="534" y="12" width="650" height="312" rx="22" fill="url(#grid)"/>
+  <ellipse cx="971" cy="168" rx="304" ry="168" fill="url(#glow)"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g transform="translate(57 63)" fill="none" stroke="#74f2c7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10-10 0 0l10 10M32-10 42 0 32 10M25-14 17 14"/>
+    </g>
+    <text x="120" y="69" fill="#a2b8cd" font-weight="700" font-size="17" letter-spacing="3.1">GITHUB ACTIONS</text>
+    <text x="51" y="179" fill="#f3f8ff" font-weight="700" font-size="88" letter-spacing="-4">ci<tspan dx="3" fill="#74f2c7">-</tspan><tspan dx="2">templates</tspan></text>
+    <text x="57" y="239" font-size="27" fill="#d0dfed">Test what changed.</text>
+    <text x="57" y="275" font-size="27" fill="#d0dfed">Release what you tested.</text>
+  </g>
+  <g stroke-width="4.5" fill="none" stroke-linecap="round">
+    <path d="M559 166h80" stroke="#5879be" stroke-dasharray="3 11"/>
+    <use href="#route" stroke="url(#track)"/>
+    <use href="#route" transform="translate(0 332) scale(1 -1)" stroke="#b09af9"/>
+    <path d="M640 166h440" stroke="#73dfd0"/>
+    <path d="M998 166h82" stroke="#74f2c7"/>
+    <circle cx="637" cy="166" r="17" fill="#101c2c" stroke="#86a8ff"/>
+    <circle cx="637" cy="166" r="5" fill="#86a8ff" stroke="none"/>
+    <circle cx="999" cy="166" r="7" stroke="#74f2c7" fill="#101c2c"/>
+  </g>
+  <use href="#pass" x="836" y="76" color="#81d3ff"/>
+  <use href="#pass" x="836" y="166" color="#74f2c7"/>
+  <use href="#pass" x="836" y="256" color="#c2abff"/>
+  <g transform="translate(1092 166)">
+    <circle r="68" fill="url(#glow)"/>
+    <circle r="52" stroke="#74f2c7" stroke-opacity=".44" stroke-dasharray="2 6" stroke-width="2" fill="none"/>
+    <circle r="38" fill="#74f2c7"/>
+    <path d="M-10-14 14 0-10 14Z" fill="#102231" stroke="#102231" stroke-width="5" stroke-linejoin="round"/>
+  </g>
+  <g font-family="Consolas, 'Courier New', monospace" text-anchor="middle" font-weight="bold" font-size="15" letter-spacing="2">
+    <text x="638" y="217" fill="#a8c3f6">COMMIT</text>
+    <text x="1092" y="245" fill="#74f2c7">RELEASE</text>
+  </g>
+</svg>

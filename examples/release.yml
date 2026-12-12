@@ -1,0 +1,60 @@
+name: Manual release rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      tested_sha:
+        description: 40-character commit tested on main
+        required: true
+        type: string
+      manual_tests:
+        description: Manual acceptance checks completed
+        required: true
+        type: boolean
+      covered:
+        description: Account and capacity coverage confirmed
+        required: true
+        type: boolean
+
+concurrency:
+  group: manual-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: >-
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      inputs.tested_sha == github.sha && inputs.manual_tests && inputs.covered
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check the release candidate
+        uses: example/ci-templates/candidate@v1.0.0
+
+      - name: Check the release plan
+        uses: example/ci-templates/plan@v1.0.0
+        with:
+          runner-minutes: '{"ubuntu-24.04":5}'
+          artifact-mib: 1
+
+      - name: Create a deterministic sample
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p rehearsal
+          printf 'release rehearsal\ncommit %s\n' "$GITHUB_SHA" > rehearsal/sample.txt
+
+      - name: Keep the sample for one day
+        uses: example/ci-templates/artifact@v1.0.0
+        with:
+          name: release-rehearsal
+          path: rehearsal/sample.txt
+          max-mib: 1
+          max-files: 1

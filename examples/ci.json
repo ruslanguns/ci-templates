@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "targets": {
+    "app": {
+      "paths": ["api/**", "web/**", "shared/**"],
+      "tools": ["node"],
+      "check": ["node", "--test"]
+    }
+  },
+  "pr": {
+    "ignore": ["docs/**", "README.md"],
+    "targets": {
+      "api": {
+        "paths": ["api/**", "shared/**"],
+        "check": ["node", "--test", "api/routes.test.js"]
+      },
+      "web": {
+        "paths": ["web/**", "shared/**"],
+        "check": ["node", "--test", "web/view.test.js"]
+      }
+    }
+  }
+}
