@@ -7,6 +7,12 @@ inputs:
   artifact-mib:
     description: Maximum combined size of temporary files in MiB before compression
     required: true
+  standalone-jobs:
+    description: Space-separated independent Linux commands outside the release graph
+    default: ''
+  monthly-limits:
+    description: Optional repository capacity limits in JSON for mixed manual workflows
+    default: ''
   monthly:
     description: Also reserve this batch against the consumer repository policy
     default: 'false'
@@ -24,6 +30,12 @@ runs:
         [[ "$workflow" == .github/workflows/* ]]
         npm ci --prefix "$GITHUB_ACTION_PATH" --ignore-scripts --no-audit --no-fund --fetch-retries=0
         node "$GITHUB_ACTION_PATH/plan.mjs" "$workflow"
+    - if: inputs.monthly-limits != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LIMITS: ${{ inputs.monthly-limits }}
+      run: node "$GITHUB_ACTION_PATH/capacity.mjs"
     - if: inputs.monthly == 'true'
       shell: bash
       env:

@@ -10,14 +10,71 @@ function requireLimit(value, field) {
   return n;
 }
 
-// Count every declared job, even when its condition might skip it. The first
-// profile deliberately excludes fan-out and nested workflows with unknown cost.
+// An include-only matrix has exactly one job per literal row. Never guess
+// how many combinations an expression, an axis or an exclusion might yield.
+function expand(id, job) {
+  if (!Object.hasOwn(job, 'strategy')) return [[id, job]];
+  const matrix = job.strategy?.matrix;
+  const rows = matrix?.include;
+  if (!job.needs || Object.keys(matrix ?? {}).join() !== 'include' ||
+      !Array.isArray(rows) || !rows.length || rows.length > 256 ||
+      job['runs-on'] !== '${{ matrix.os }}') {
+    throw new Error(id + ' requires a static include-only matrix');
+  }
+  return rows.map(row => {
+    if (typeof row?.os !== 'string' || typeof row.target !== 'string' ||
+        !/^[a-zA-Z0-9._-]+$/.test(row.target)) throw new Error('Invalid matrix row in ' + id);
+    const steps = job.steps.map(step => {
+      if (!/\/artifact@/i.test(step.uses)) return step;
+      const name = step.with?.name?.replaceAll('${{ matrix.target }}', row.target);
+      return { ...step, with: { ...step.with, name } };
+    });
+    return [id + '/' + row.target, { ...job, 'runs-on': row.os, steps }];
+  });
+}
+
+// Independent manual commands must be single Linux jobs, with no dependents
+// or transfers. They are outside the release graph and keep their own timeout.
+function releaseJobs(workflow) {
+  const entries = Object.entries(workflow.jobs ?? {});
+  const roots = entries.filter(([, job]) => !job.needs);
+  const plans = roots.filter(([, job]) => job.steps?.some(step => /\/plan@/i.test(step.uses)));
+  if (plans.length !== 1) throw new Error('Expected a single preparation job');
+  const [id, root] = plans[0];
+  const independent = new Set((root.steps.find(step => /\/plan@/i.test(step.uses))
+    .with?.['standalone-jobs'] ?? '').split(/\s+/).filter(Boolean));
+  for (const name of independent) {
+    const job = workflow.jobs[name];
+    if (name === id || !job || job.needs || job.strategy || job.uses ||
+        !/^ubuntu-\d+\.\d+$/.test(job['runs-on']) || requireLimit(job['timeout-minutes'], name) > 60 ||
+        job.steps.some(step => /\/(upload-artifact|upload-pages-artifact|cache|artifact)(\/|@)/i.test(step.uses)) ||
+        entries.some(([, other]) => [other.needs].flat().includes(name))) {
+      throw new Error('Expected a standalone Linux command: ' + name);
+    }
+  }
+  const graph = entries.filter(([name]) => !independent.has(name));
+  if (graph.some(([name, job]) => name !== id && !job.needs)) throw new Error('Unexpected root job');
+  return graph.flatMap(([name, job]) => expand(name, job));
+}
+
+function checkCondition(id, job, rootName) {
+  const condition = job.if ?? '';
+  if (!/\b(always|failure|cancelled)\s*\(/i.test(condition)) return;
+  // A finalizer can depend on an optional, skipped job. Require a direct
+  // successful preflight even when the normal success() check is disabled.
+  const prefix = "needs." + rootName + ".result == 'success' && !cancelled() && ";
+  if (![job.needs].flat().includes(rootName) || !condition.startsWith(prefix) ||
+      condition.includes('||') || /\b(always|failure|cancelled)\s*\(/i.test(condition.slice(prefix.length))) {
+    throw new Error(id + ' may bypass a failed preparation job');
+  }
+}
+
 export function measure(source) {
   const workflow = parse(source, { maxAliasCount: 0 });
   if (Object.keys(workflow.on ?? {}).join() !== 'workflow_dispatch') {
     throw new Error('Expected only workflow_dispatch');
   }
-  const jobs = Object.entries(workflow.jobs ?? {});
+  const jobs = releaseJobs(workflow);
   const roots = jobs.filter(([, job]) => !job.needs);
   if (roots.length !== 1) throw new Error('Expected a single preparation job');
   const [rootName, root] = roots[0];
@@ -36,14 +93,12 @@ export function measure(source) {
 
   for (const [id, job] of jobs) {
     const runner = job['runs-on'];
-    if (job.strategy || job.uses || typeof runner !== 'string' ||
-        !/^(ubuntu|windows|macos)-\d+(\.\d+)?$/.test(runner) ||
+    if (job.uses || typeof runner !== 'string' ||
+        !/^(?:ubuntu-\d+\.\d+(?:-arm)?|(?:windows|macos)-\d+(?:\.\d+)?)$/.test(runner) ||
         !Object.hasOwn(limits, runner)) {
       throw new Error(id + ' has an unbudgeted runner, matrix or called workflow');
     }
-    if (/\b(always|failure|cancelled)\s*\(/i.test(job.if ?? '')) {
-      throw new Error(id + ' may bypass a failed preparation job');
-    }
+    checkCondition(id, job, rootName);
     const minutes = requireLimit(job['timeout-minutes'], id + ' timeout');
     const used = (runners.get(runner) ?? 0) + minutes;
     if (used > requireLimit(limits[runner], runner)) {

@@ -23,7 +23,9 @@ With Node 22.20 or newer, run `npm ci --prefix plan --ignore-scripts --no-audit 
 
 1. Require `tested_sha`, `manual_tests` and `covered` before allocating a runner. Serialize releases and restrict signing to main.
 2. Run [candidate](candidate/action.yml) and [plan](plan/action.yml) first. Confirm account coverage separately. Set both limits on every [artifact](artifact/action.yml).
-3. [Prepare tools](setup-js/action.yml), [build images](build-image/action.yml) and [sign installers](sign-native/action.yml) in the consumer's protected environment.
+3. [Prepare JavaScript and optional Rust tools](setup-js/action.yml), [build images](build-image/action.yml) and [sign installers](sign-native/action.yml) in the consumer's protected environment.
 4. Verify [installers](verify-native/README.md), [inventory](evidence/README.md) and [files](release-manifest/README.md). [Publish the tested image](publish-image/README.md) by digest. Preserve incomplete drafts.
 
 Run `bash test.sh` before upgrading. Roll back the pins and consumer policy together. Breaking changes require a new major version and migration instructions.
+
+For native jobs, set `rust` and optional `targets` or `components` on `setup-js`. The planner counts each static `matrix.include` row with literal `os` and `target`. Declare separate Linux commands under `standalone-jobs` only when they have no transfers or dependents. For mixed workflows, `monthly-limits` checks repository minutes and live storage with `actions: read`. Keep duplicate-version checks in the product.
