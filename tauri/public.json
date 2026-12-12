@@ -1,0 +1,12 @@
+{
+  "categories": [
+    { "title": "### Added", "pattern": "^feat" },
+    { "title": "### Fixed", "pattern": "^fix" },
+    { "title": "### Changed", "pattern": "^(?:perf|refactor)" },
+    { "title": "### Security", "pattern": "^security" }
+  ],
+  "fallback_title": "### Other Changes",
+  "include_unmatched": false,
+  "commit_template": "- {{TITLE}}",
+  "empty_template": "No changes"
+}

@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { affectedPaths, changed, execute, git } from './targets.mjs';
+import { readProfile } from './profile.mjs';
 
 // Select test packages and their reverse dependencies, including transitive users.
 export function consumers(packages, files) {
@@ -50,7 +51,7 @@ export function quickChecks(profile, base, dryRun) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const profile = JSON.parse(readFileSync('.ci/project.json', 'utf8'));
+  const profile = readProfile();
   const preview = process.argv[2] === 'plan';
   const names = quickChecks(profile, process.env.PR_BASE, preview);
   if (preview) appendFileSync(process.env.GITHUB_OUTPUT, 'groups=' + JSON.stringify(names) + '\n');
