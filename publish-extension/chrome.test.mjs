@@ -82,6 +82,32 @@ test('uploads only a validated version, then submits it', async t => {
   assert.equal(request.calls[3].init.body, '{}');
 });
 
+test('submission tokens require an isolated first dispatch and matching version', async t => {
+  const trial = {
+    CHROME_PUBLISHER_ID: 'publisher', CHROME_EXTENSION_ID: 'extension', CHROME_SUBMISSION_TOKEN: 'fixture',
+    GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_REF: 'refs/heads/main', CONFIRM_VERSION: '1.2.3',
+  };
+  const request = mockRequest({
+    statusBody: { itemId: 'extension', publishedItemRevisionStatus: {
+      state: 'PUBLISHED', distributionChannels: [{ crxVersion: '1.2.2' }],
+    } },
+    uploadBody: { itemId: 'extension', uploadState: 'SUCCEEDED', crxVersion: '1.2.3' },
+    publishBody: { state: 'PENDING_REVIEW' },
+  });
+  const submit = { mode: 'submit', version: '1.2.3', file: await zipFixture(t), env: trial, request };
+  for (const change of [
+    { CHROME_SUBMISSION_TOKEN: '' }, { CHROME_ACCESS_TOKEN: 'read' }, { CHROME_SERVICE_ACCOUNT_JSON: '{}' },
+    { GITHUB_ACTIONS: '' }, { GITHUB_EVENT_NAME: 'push' }, { GITHUB_RUN_ATTEMPT: '2' },
+    { GITHUB_REF: 'refs/heads/other' }, { CONFIRM_VERSION: '1.2.2' },
+  ]) await assert.rejects(chrome({ ...submit, env: { ...trial, ...change } }), /Chrome/);
+  await assert.rejects(chrome({ ...submit, mode: 'status' }), /Chrome/);
+  assert.equal(request.calls.length, 0);
+  assert.equal((await chrome(submit)).state, 'submitted');
+  assert.deepEqual(request.calls.map(c => c.url.split(':').at(-1)), ['fetchStatus', 'upload', 'publish']);
+  assert.ok(request.calls.every(c => c.init.headers.authorization === 'Bearer fixture'));
+});
+
 test('reports rejected upload without attempting publication', async t => {
   const file = await zipFixture(t);
   const request = mockRequest({

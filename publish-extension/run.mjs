@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyManifest } from '../release-manifest/manifest.mjs';
+import { temporaryToken } from './chrome.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const stores = ['chrome', 'firefox', 'safari'];
@@ -17,8 +18,8 @@ export function validate(env) {
   if (Object.hasOwn(env, 'ASC_PASS_PREFIX') && (!safariStatus || env.GITHUB_ACTIONS || env.ASC_KEY_PATH)) {
     throw new Error('Use pass only for local Safari status without a key file');
   }
-  if (Object.hasOwn(env, 'CHROME_ACCESS_TOKEN') && (STORE !== 'chrome' || MODE !== 'status')) {
-    throw new Error('Temporary Chrome tokens are restricted to Chrome status');
+  if (temporaryToken(env, MODE, VERSION) && STORE !== 'chrome') {
+    throw new Error('Unexpected Chrome token for another store');
   }
   const versionPattern = safariStatus ? /^\d+\.\d+(?:\.\d+)?$/ : /^\d+\.\d+\.\d+$/;
   if (!stores.includes(STORE) || !['verify', 'status', 'submit'].includes(MODE) ||
@@ -82,7 +83,9 @@ export async function prepare(root, env) {
 }
 
 async function main() {
-  const env = process.env;
+  const env = { ...process.env };
+  // Keep the write token out of git, gh, GPG and package verification processes.
+  delete process.env.CHROME_SUBMISSION_TOKEN;
   const { STORE: store, MODE: mode = 'verify', VERSION: version } = env;
   validate(env);
   if (mode === 'submit' && (env.CONFIRM_VERSION !== version || (env.GITHUB_ACTIONS &&
@@ -94,7 +97,7 @@ async function main() {
     const inputs = mode === 'status' ? {} : await prepare(root, env);
     if (mode !== 'verify') {
       const adapter = await import('./' + store + '.mjs');
-      result = await adapter[store]({ mode, version, ...inputs });
+      result = await adapter[store]({ mode, version, env, ...inputs });
     }
     const { state } = result;
     if (!/^[a-z-]+$/.test(state ?? '')) throw new Error('Invalid result');

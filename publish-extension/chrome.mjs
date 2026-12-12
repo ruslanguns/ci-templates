@@ -32,15 +32,28 @@ function stateOf(value) {
   }
 }
 
+export function temporaryToken(env, mode, version) {
+  const read = Object.hasOwn(env, 'CHROME_ACCESS_TOKEN');
+  const write = Object.hasOwn(env, 'CHROME_SUBMISSION_TOKEN');
+  if (!read && !write) return;
+  const token = read ? env.CHROME_ACCESS_TOKEN : env.CHROME_SUBMISSION_TOKEN;
+  if (read && write || env.CHROME_SERVICE_ACCOUNT_JSON || !token || /[^\x21-\x7e]/.test(token) ||
+      (read && mode !== 'status')) {
+    throw new Error('Expected only a temporary Chrome token for the selected mode');
+  }
+  if (write && (mode !== 'submit' || !version || env.CONFIRM_VERSION !== version ||
+      env.GITHUB_ACTIONS !== 'true' || env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
+      env.GITHUB_REF !== 'refs/heads/main' || env.GITHUB_RUN_ATTEMPT !== '1')) {
+    throw new Error('Chrome submission token requires a confirmed first dispatch on main');
+  }
+  return token;
+}
+
 export async function chrome({ mode, version, file, env = process.env, request = fetch }) {
   const { CHROME_PUBLISHER_ID: publisher, CHROME_EXTENSION_ID: id } = env;
   if (![publisher, id].every(v => v && /^[\w-]+$/.test(v))) throw new Error('Invalid Chrome identifiers');
-  const temporary = Object.hasOwn(env, 'CHROME_ACCESS_TOKEN');
-  if (temporary && (mode !== 'status' || env.CHROME_SERVICE_ACCOUNT_JSON ||
-      !env.CHROME_ACCESS_TOKEN || /[^\x21-\x7e]/.test(env.CHROME_ACCESS_TOKEN))) {
-    throw new Error('Expected only a temporary Chrome token for status');
-  }
-  const token = temporary ? env.CHROME_ACCESS_TOKEN : await accessToken(request, env.CHROME_SERVICE_ACCOUNT_JSON);
+  const temporary = temporaryToken(env, mode, version);
+  const token = temporary ?? await accessToken(request, env.CHROME_SERVICE_ACCOUNT_JSON);
   const path = '/v2/publishers/' + publisher + '/items/' + id;
   const auth = { authorization: 'Bearer ' + token };
   const current = await json(request, api + path + ':fetchStatus', { headers: auth });

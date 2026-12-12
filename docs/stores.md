@@ -48,6 +48,8 @@ Use separate protected environments. Never expose publishing credentials to pull
 
 For Chrome `status`, pass a short-lived `CHROME_ACCESS_TOKEN` with the [chromewebstore.readonly scope](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus) instead of JSON. The action checks the item ID with one request. Empty tokens, mixed credentials and failed lookups stop the job. Omit the token variable entirely for other modes or JSON authentication.
 
+For Chrome `submit` on GitHub Actions, a protected job can supply a separate `CHROME_SUBMISSION_TOKEN` scoped to `https://www.googleapis.com/auth/chromewebstore`. Use a short lifetime and omit both other credentials. Only the first manual dispatch on main with the confirmed version is accepted. Signature and package checks still run before contacting the store.
+
 For local use run `node ../ci-templates/publish-extension/run.mjs` from the app with `GITHUB_REPOSITORY=owner/repo`, `STORE`, `VERSION`, `PREFIX`, `FINGERPRINT` and `MODE`. Safari packages the validated extension, checks the signed installer and submits with automatic release after approval. Rehearsal validates the ZIP only. A successful submission is distinct from a live listing.
 
 For local Safari `status`, set `ASC_PASS_PREFIX` instead of `ASC_KEY_PATH`. The process reads `issuer-id`, `distribution/key-id` and `distribution/private-key` under that password-store prefix in memory. An existing version such as `1.0` may return `draft`. A different open draft returns `blocked`. Resolve the listing before submitting. Pass access is disabled on Actions and for submissions.

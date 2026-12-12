@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Submit [Chrome extensions](docs/stores.md) with a dedicated short-lived token on an approved GitHub dispatch.
+
 - Check [Safari drafts](docs/stores.md) locally with a distribution key from pass.
 
 - Check [Chrome Web Store status](docs/stores.md) with a short-lived read-only token.
