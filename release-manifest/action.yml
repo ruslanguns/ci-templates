@@ -1,0 +1,23 @@
+name: Verify release manifest
+description: Strictly verify a flat release directory against SHA256SUMS
+inputs:
+  directory:
+    description: Directory containing the downloaded release files
+    required: true
+  manifest:
+    description: SHA256SUMS filename relative to directory
+    required: false
+    default: SHA256SUMS
+  expected-files:
+    description: Newline- or comma-separated exact expected flat filenames
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify release manifest
+      shell: bash
+      env:
+        RELEASE_MANIFEST_DIRECTORY: ${{ inputs.directory }}
+        RELEASE_MANIFEST_FILE: ${{ inputs.manifest }}
+        RELEASE_MANIFEST_EXPECTED: ${{ inputs.expected-files }}
+      run: node "$GITHUB_ACTION_PATH/manifest.mjs"

@@ -1,0 +1,25 @@
+name: Inventory a tested Linux image
+description: Emit CycloneDX and unsigned inventory provenance locally without uploading them
+inputs:
+  image-id:
+    description: Full Docker image ID
+    required: true
+  output:
+    description: Local output directory
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        IMAGE_ID: ${{ inputs.image-id }}
+        OUTPUT_DIR: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        [[ "$(uname -sm)" == "Linux x86_64" ]]
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL --max-time 90 https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz -o "$tmp/syft.tgz"
+        echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  $tmp/syft.tgz" | sha256sum --check
+        tar -xzf "$tmp/syft.tgz" -C "$tmp" syft
+        node "$GITHUB_ACTION_PATH/inventory.mjs" --syft "$tmp/syft" --image-id "$IMAGE_ID" --git-commit "$GITHUB_SHA" --output "$OUTPUT_DIR"

@@ -1,19 +1,28 @@
-# Shared release actions
+# Shared CI actions
 
-Use local binaries and targeted checks while developing. Record manual results for the tested commit. Use one manual dispatch per meaningful batch. These composite actions run inside an existing job and start no workflows of their own.
+Pin the CLI and actions to one reviewed commit. Keep credentials and deployment decisions in the consuming repository.
 
-- `candidate` requires a checkout, Bash, GitHub CLI and contents read access. Call it after checkout and again before publication. It checks the dispatch, both confirmations, the exact commit and the current main ref. It never queries billing. Confirm the account's blocking budget, included minutes and storage before dispatch.
-- `setup-js` installs the requested Node series and optionally the consumer's pinned pnpm and Bun. Set `pnpm: 'true'` or `bun: file` to read project pins.
-- `artifact` accepts `name` and `path`, fails on missing inputs and retains files for one day. Keep credentials and build caches out of transfers.
+## Local checks
 
-## Consumer contract
+With Node 22.20 or newer, run `npm ci --prefix plan --ignore-scripts --no-audit --no-fund` here. From the consumer checkout run `node ../ci-templates/cli/ci.mjs` with a command below.
 
-Use `workflow_dispatch` with a required string `tested_sha` and booleans `manual_tests` and `covered` defaulting to false. Check all three before allocating a runner.
+| Command | Purpose |
+| --- | --- |
+| `init` | Create a starter profile in `.ci/project.json` for review |
+| `doctor` / `plan` | Check tools and preview affected targets |
+| `pr --base origin/main --dry-run` | Preview quick tests. Remove `--dry-run` to run them |
+| `check` / `build --candidate` | Run local checks or reuse verified outputs on a clean commit |
+| `usage` / `release --dry-run` | Compare repository usage with the full release plan |
 
-```yaml
-if: github.ref == 'refs/heads/main' && inputs.tested_sha == github.sha && inputs.manual_tests && inputs.covered && github.run_attempt == 1
-```
+## Pull requests
 
-Pin each action to a reviewed full commit, for example `ruslanguns/ci-templates/candidate@<full-commit>`. Keep signing credentials, environment policies, release versions and publication logic in the owning project. Restrict signing environments to main. Serialize releases. Recheck the budget before retrying and inspect existing drafts before dispatching again.
+[pr-check](pr-check/action.yml) scans the committed tree and optionally lints workflows. Give it a base commit to select `pr.targets` by path. Use the resulting groups to prepare only the necessary tools, then run [pr-tests](pr-tests/action.yml) with the same base. A target with `workspace` includes dependent JS packages.
 
-This private repository can be read by workflows in the owner's private repositories. Keep it free of application code and secrets. Run `bash test.sh` for the offline acceptance and rejection checks.
+## Manual releases
+
+1. Require `tested_sha`, `manual_tests` and `covered` before allocating a runner. Serialize releases and restrict signing to main.
+2. Run [candidate](candidate/action.yml) and [plan](plan/action.yml) first. Confirm account coverage separately. Set both limits on every [artifact](artifact/action.yml).
+3. [Prepare tools](setup-js/action.yml), [build images](build-image/action.yml) and [sign installers](sign-native/action.yml) in the consumer's protected environment.
+4. Verify [installers](verify-native/README.md), [inventory](evidence/README.md) and [files](release-manifest/README.md). [Publish the tested image](publish-image/README.md) by digest. Preserve incomplete drafts.
+
+Run `bash test.sh` before upgrading. Roll back the pins and consumer policy together. Breaking changes require a new major version and migration instructions.
