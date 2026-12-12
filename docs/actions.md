@@ -21,6 +21,8 @@ Each link opens the action's exact inputs, defaults and outputs. A workflow comb
 | [publish-image](../publish-image/action.yml) | Verify the tested image before and after the registry push |
 | [multiarch-image](../multiarch-image/action.yml) | Publish an approved platform set using Buildx and explicit tag rules |
 | [webextension](../webextension/action.yml) | Validate extension packages and return a checksum file |
+| [release-extension](../release-extension/action.yml) | Sign and compare all files before releasing a draft |
+| [publish-extension](../publish-extension/action.yml) | [Verify, submit or check a store](stores.md) |
 
 ## Reading a budget
 

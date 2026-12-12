@@ -38,7 +38,7 @@ Review the file before committing. The first run scans for secrets and lints wor
 | [`example nix`](examples/nix.md) | Run a Just recipe inside the project's Nix shell | 5 min · Linux |
 | [`example release`](examples/release.md) | Rehearse a manual release with one tiny file | 5 min · Linux · 1 MiB |
 | [Desktop & Tauri](docs/desktop.md) | Plan versions, sign native installers and verify downloads | Set by the app |
-| [Images & extensions](docs/distribution.md) | Check an image by identity or verify browser ZIPs | Set by the app |
+| [Images & extensions](docs/distribution.md) | Check images, verify ZIPs and [deliver to stores](docs/stores.md) | Set by the app |
 
 The three starter workflows have independent timeouts. Install only the ones you need. The release sample expires after one day. The rehearsal never publishes a package.
 

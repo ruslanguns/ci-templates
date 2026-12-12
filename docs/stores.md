@@ -1,0 +1,49 @@
+[← Distribution](distribution.md) / [Actions](actions.md)
+
+# From a signed release to a store
+
+For an existing listing, publish once and submit the same version to each destination. Store reviews happen independently.
+
+```mermaid
+flowchart LR
+  Z[Three verified ZIPs] --> G[Sign checksums]
+  G --> D[Compare downloaded draft files]
+  D -->|Explicit publication| R[GitHub release]
+  R --> V[Verify signer, tag and ZIPs]
+  V --> C[Chrome Web Store]
+  V --> F[Firefox + source]
+  V --> S[Mac app + App Store Connect]
+```
+
+[release-extension](../release-extension/action.yml) expects `bundle/checksums.txt` and three ZIPs named `PREFIX-vVERSION-BROWSER.zip` for chrome, firefox and safari. Run it in a protected job after the candidate and budget checks. Pass the primary signing fingerprint, release notes, private key and optional passphrase. It stops at a draft unless `publish` is true.
+
+## Verify before submitting
+
+Use [publish-extension](../publish-extension/action.yml) from a checkout with tags, Node 24, Python 3.10+, GPG and GitHub CLI. Pin the action to the reviewed commit. Provide the armored public key as `EXTENSION_PUBLIC_KEY` or import it locally. Keep the primary fingerprint pinned separately.
+
+```yaml
+- uses: example/ci-templates/publish-extension@REVIEWED_SHA
+  with:
+    store: firefox
+    version: '1.2.3'
+    prefix: sample
+    fingerprint: 'REPLACE_WITH_PRIMARY_FINGERPRINT'
+  env:
+    EXTENSION_PUBLIC_KEY: ${{ secrets.EXTENSION_PUBLIC_KEY }}
+```
+
+- `verify` downloads and validates the GitHub release. No store credentials needed.
+- `status` only reads the chosen store. Run on demand after review.
+- `submit` requires `CONFIRM_VERSION` equal to the exact version. On Actions, use a first manual dispatch on main. The release target must match its tag's commit. Review any blocked or ambiguous response before retrying only that destination.
+
+## Credentials and tools
+
+Use separate protected environments. Never expose publishing credentials to pull requests.
+
+| Store | Setup |
+| --- | --- |
+| [Chrome](https://developer.chrome.com/docs/webstore/api) | Authorize a service account, then set `CHROME_SERVICE_ACCOUNT_JSON`, `CHROME_PUBLISHER_ID` and `CHROME_EXTENSION_ID`. If upload processing continues asynchronously, check the dashboard before retrying. |
+| [Firefox](https://mozilla.github.io/addons-server/topics/api/addons.html) | Set `AMO_ISSUER`, `AMO_SECRET` and `FIREFOX_ADDON_ID`. The source ZIP comes from the release tag. Include reproducible build instructions and the lockfile in Git. |
+| [Safari](https://docs.fastlane.tools/actions/deliver/) | On a trusted Mac use Xcode, the existing app and extension IDs, automatic signing, installer certificates and fastlane. Set `SAFARI_APP_NAME`, `SAFARI_BUNDLE_ID`, `APPLE_TEAM_ID` and `ASC_KEY_PATH` pointing to an absolute [fastlane API key JSON](https://docs.fastlane.tools/app-store-connect-api/). Existing App Store metadata must be ready for review. |
+
+For local use run `node ../ci-templates/publish-extension/run.mjs` from the app with `GITHUB_REPOSITORY=owner/repo`, `STORE`, `VERSION`, `PREFIX`, `FINGERPRINT` and `MODE`. Safari packages the validated extension, checks the signed installer and submits with automatic release after approval. Rehearsal validates the ZIP only. A successful submission is distinct from a live listing.

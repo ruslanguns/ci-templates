@@ -1,0 +1,65 @@
+import { sign } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { assertion, json } from './api.mjs';
+
+const oauth = 'https://oauth2.googleapis.com/token';
+const api = 'https://chromewebstore.googleapis.com';
+
+async function accessToken(request, credentials) {
+  let key;
+  try { key = JSON.parse(credentials); } catch { throw new Error('Invalid Chrome service account'); }
+  if (!key?.client_email || !key.private_key) throw new Error('Missing Chrome credentials');
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = assertion({ alg: 'RS256', typ: 'JWT', kid: key.private_key_id }, {
+    iss: key.client_email, scope: 'https://www.googleapis.com/auth/chromewebstore',
+    aud: oauth, iat: now, exp: now + 3600,
+  }, data => sign('sha256', data, key.private_key));
+  const body = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt });
+  const result = await json(request, oauth, { method: 'POST', body });
+  if (!result.access_token) throw new Error('No Chrome access token');
+  return result.access_token;
+}
+
+function stateOf(value) {
+  switch (value) {
+    case 'PUBLISHED': return 'published';
+    case 'PENDING_REVIEW':
+    case 'PUBLISHED_TO_TESTERS':
+    case 'STAGED': return 'pending';
+    case 'REJECTED':
+    case 'CANCELLED': return 'rejected';
+    default: return 'unknown';
+  }
+}
+
+export async function chrome({ mode, version, file, env = process.env, request = fetch }) {
+  const { CHROME_PUBLISHER_ID: publisher, CHROME_EXTENSION_ID: id } = env;
+  if (![publisher, id].every(v => v && /^[\w-]+$/.test(v))) throw new Error('Invalid Chrome identifiers');
+  const token = await accessToken(request, env.CHROME_SERVICE_ACCOUNT_JSON);
+  const path = '/v2/publishers/' + publisher + '/items/' + id;
+  const auth = { authorization: 'Bearer ' + token };
+  const current = await json(request, api + path + ':fetchStatus', { headers: auth });
+  const live = current.publishedItemRevisionStatus;
+  const pending = current.submittedItemRevisionStatus;
+  const matches = revision => revision?.distributionChannels?.some(c => c.crxVersion === version);
+  if (matches(live)) return { state: stateOf(live.state), id };
+  if (matches(pending)) return { state: stateOf(pending.state), id };
+  if (pending && pending.state !== 'REJECTED') return { state: 'blocked', id };
+  if (current.lastAsyncUploadState === 'IN_PROGRESS') return { state: 'processing', id };
+  if (!live?.distributionChannels?.length || live.state !== 'PUBLISHED') return { state: 'unknown', id };
+  if (mode === 'status') return { state: 'absent', id };
+  if (mode !== 'submit') throw new Error('Invalid mode');
+  const upload = await json(request, api + '/upload' + path + ':upload', {
+    method: 'POST', headers: { ...auth, 'content-type': 'application/zip' }, body: await readFile(file),
+  });
+  if (upload.uploadState === 'FAILED') return { state: 'rejected', id };
+  if (upload.uploadState === 'IN_PROGRESS') return { state: 'processing', id };
+  if (upload.uploadState !== 'SUCCEEDED' || upload.crxVersion !== version || upload.itemId !== id) {
+    return { state: 'unknown', id };
+  }
+  const published = await json(request, api + path + ':publish', {
+    method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}',
+  });
+  const state = stateOf(published.state);
+  return { state: state === 'pending' ? 'submitted' : state, id };
+}

@@ -1,0 +1,56 @@
+name: Sign and release extension packages
+description: Sign a verified manifest and compare every draft file before optional publication
+inputs:
+  version:
+    description: Version without v
+    required: true
+  prefix:
+    description: Prefix before -vVERSION-browser.zip
+    required: true
+  fingerprint:
+    description: Trusted primary GPG fingerprint
+    required: true
+  private-key:
+    description: Armored signing key from a protected environment
+    required: true
+  passphrase:
+    description: Passphrase for the signing key
+    default: ''
+  notes:
+    description: Release notes
+    required: true
+  publish:
+    description: Publish the verified draft
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Validate source and complete file set
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        PREFIX: ${{ inputs.prefix }}
+        FINGERPRINT: ${{ inputs.fingerprint }}
+        NOTES: ${{ inputs.notes }}
+      run: |
+        set -euo pipefail
+        [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+        [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" && -n "$NOTES" ]]
+        [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$PREFIX" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]+$ && "$FINGERPRINT" =~ ^[A-F0-9]{40}$ ]]
+        base="$PREFIX-v$VERSION"
+        node "$GITHUB_ACTION_PATH/../release-manifest/manifest.mjs" --directory bundle --manifest checksums.txt \
+          --expected "$base-chrome.zip,$base-firefox.zip,$base-safari.zip"
+    - id: key
+      uses: crazy-max/ghaction-import-gpg@e89d40939c28e39f97cf32126055eeae86ba74ec
+      with:
+        gpg_private_key: ${{ inputs.private-key }}
+        passphrase: ${{ inputs.passphrase }}
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SIGNER: ${{ steps.key.outputs.fingerprint }}
+        FINGERPRINT: ${{ inputs.fingerprint }}
+        TAG: v${{ inputs.version }}
+        NOTES: ${{ inputs.notes }}
+        PUBLISH: ${{ inputs.publish }}
+      run: bash "$GITHUB_ACTION_PATH/release.sh"

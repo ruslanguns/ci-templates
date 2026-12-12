@@ -1,0 +1,35 @@
+name: Deliver a verified browser extension
+description: Verify a signed GitHub release, inspect a store or submit a single target
+inputs:
+  store:
+    description: chrome, firefox or safari
+    required: true
+  version:
+    description: Published version without the v prefix
+    required: true
+  mode:
+    description: verify, status or submit
+    default: verify
+  prefix:
+    description: Filename prefix before -vVERSION-browser.zip
+    required: true
+  fingerprint:
+    description: Trusted primary GPG fingerprint
+    required: true
+outputs:
+  state:
+    description: Store state or verified
+    value: ${{ steps.delivery.outputs.state }}
+runs:
+  using: composite
+  steps:
+    - id: delivery
+      shell: bash
+      env:
+        STORE: ${{ inputs.store }}
+        VERSION: ${{ inputs.version }}
+        MODE: ${{ inputs.mode }}
+        PREFIX: ${{ inputs.prefix }}
+        FINGERPRINT: ${{ inputs.fingerprint }}
+        GH_TOKEN: ${{ github.token }}
+      run: node "$GITHUB_ACTION_PATH/run.mjs"

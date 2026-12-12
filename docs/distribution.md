@@ -109,4 +109,4 @@ Example output (the hashes are content-dependent):
 <64-hex-sha256>  firefox.zip
 ```
 
-Sign that checksum file, preserve the ZIPs and checksum receipt, and pass them to the consumer's store/signing handoff. Store credentials, browser-native tests and submission remain outside these shared actions.
+Sign that checksum file, preserve the ZIPs and checksum receipt, and pass them to the consumer's store/signing handoff. For [automated submission and status checks](stores.md), keep signing identities and credentials in the consumer.
