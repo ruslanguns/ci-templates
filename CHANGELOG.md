@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Find [quick answers](docs/help.md) or open a short GitHub form for help, bugs and feature requests.
+
 ## 1.0.0
 
 First versioned release of ci-templates. Existing consumers can stay on their reviewed SHAs until their next planned update.

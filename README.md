@@ -4,6 +4,7 @@
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="#choose-a-workflow"><strong>Workflows</strong></a> ·
   <a href="docs/local.md"><strong>CLI</strong></a> ·
+  <a href="#help-and-feedback"><strong>Help</strong></a> ·
   <a href="CHANGELOG.md"><strong>v1.0.0</strong></a> ·
   <a href="LICENSE"><strong>MIT</strong></a>
 </p>
@@ -57,8 +58,14 @@ In the [example profile](examples/ci.json), editing `api/routes.js` runs API tes
 
 **Before a real release**, confirm the account allowance and spending block. The planner checks declared limits. Your application controls credentials, signing, publication and deployment.
 
-[Upgrade or roll back](docs/versioning.md) · [Browse the actions](docs/actions.md) · [Report a security issue](SECURITY.md)
+[Upgrade or roll back](docs/versioning.md) · [Browse the actions](docs/actions.md)
+
+## Help and feedback
+
+[Quick answers](docs/help.md) · [Get help or report a bug](https://github.com/ruslanguns/ci-templates/issues/new?template=01-problem.yml) · [Suggest a feature](https://github.com/ruslanguns/ci-templates/issues/new?template=02-feature.yml)
+
+For suspected vulnerabilities, [report privately](SECURITY.md).
 
 ---
 
-Created by **[Ruslan Gonzalez](https://github.com/ruslanguns)** · Contact on X **[@ruslangonzalez](https://x.com/ruslangonzalez)**
+Created by **[Ruslan Gonzalez](https://github.com/ruslanguns)** · [@ruslangonzalez on X](https://x.com/ruslangonzalez)

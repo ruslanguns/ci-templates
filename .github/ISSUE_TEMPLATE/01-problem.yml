@@ -1,0 +1,24 @@
+name: Get help or report a bug
+description: Ask how to use a template or tell us what went wrong.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Quick answers](https://github.com/ruslanguns/ci-templates/blob/main/docs/help.md) cover setup, skipped tests and releases. Leave out secrets and raw logs.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where are you stuck?
+      options:
+        - Getting started
+        - Local checks
+        - Pull requests
+        - Builds and releases
+        - Something else
+  - type: textarea
+    id: problem
+    attributes:
+      label: What got in your way?
+      placeholder: I changed an API route. The PR scan passed, but the API tests never ran.
+    validations:
+      required: true
