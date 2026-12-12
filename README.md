@@ -29,3 +29,14 @@ With Node 22.20 or newer, run `npm ci --prefix plan --ignore-scripts --no-audit 
 Run `bash test.sh` before upgrading. Roll back the pins and consumer policy together. Breaking changes require a new major version and migration instructions.
 
 For native jobs, set `rust` and optional `targets` or `components` on `setup-js`. The planner counts each static `matrix.include` row with literal `os` and `target`. Declare separate Linux commands under `standalone-jobs` only when they have no transfers or dependents. For mixed workflows, `monthly-limits` checks repository minutes and live storage with `actions: read`. Keep duplicate-version checks in the product.
+
+## Browser extensions
+
+Use [webextension](webextension/action.yml) on Linux before signing. With Python 3.10+ the same check runs locally.
+
+```sh
+python3 webextension/verify.py --version 1.2.3 --max-mib 8 \
+  --packages '{"chrome":{"file":"chrome.zip"},"firefox":{"file":"firefox.zip","settings":"gecko"}}'
+```
+
+Sign the resulting SHA-256 list and keep the original packages. Native browser tests, store credentials and submission stay with the consumer.
