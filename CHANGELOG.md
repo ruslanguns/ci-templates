@@ -1,0 +1,10 @@
+# Changelog
+
+## 1.0.0
+
+First versioned release of ci-templates. Existing consumers can stay on their reviewed SHAs until their next planned update.
+
+- Generate a pinned pull request, Nix or manual rehearsal workflow. Preview by default, write explicitly.
+- Select local checks by path, reuse validated candidates and inspect runner and artifact limits.
+- Compose desktop signing, Tauri releases, image publishing and browser package checks from 15 actions and local tools.
+- Follow the [workflow diagrams](README.md#choose-a-workflow) and [upgrade guide](docs/versioning.md). Schema 1 and the legacy profile location remain supported.
