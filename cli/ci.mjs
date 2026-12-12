@@ -1,13 +1,13 @@
-import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { plan, measure } from '../plan/plan.mjs';
 import { affected, changed, defaultBase, clean, head, build, execute, toolVersion } from './targets.mjs';
 import { quickChecks } from './pr.mjs';
 import { detect } from './init.mjs';
+import { readProfile, writeProfile } from './profile.mjs';
 import { usage, reserve, timings, gh } from './usage.mjs';
 
-const file = '.ci/project.json';
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   base: { type: 'string' }, run: { type: 'string' }, target: { type: 'string' }, version: { type: 'string' },
   'dry-run': { type: 'boolean' }, candidate: { type: 'boolean' }, force: { type: 'boolean' },
@@ -24,12 +24,15 @@ async function main() {
   if (positionals.length !== 1) throw new Error('Expected one command');
   if (command === 'init') {
     const detected = detect();
-    mkdirSync('.ci', { recursive: true });
-    writeFileSync(file, JSON.stringify(detected, null, 2) + '\n', { flag: 'wx' });
-    console.log('Created ' + file + '. Review commands and targets before running.');
+    writeProfile(detected);
+    console.log('Created ci.json. Review commands and targets before running.');
     return;
   }
-  const profile = JSON.parse(readFileSync(file, 'utf8'));
+  const loadedProfile = readProfile();
+  const profile = loadedProfile.schema === 1 && loadedProfile.tauri &&
+      !Object.keys(loadedProfile.targets ?? {}).length
+    ? { ...loadedProfile, targets: detect().targets }
+    : loadedProfile;
   if (profile.schema !== 1 || !Object.keys(profile.targets ?? {}).length) throw new Error('Configure schema 1 with named targets');
   const { workflow, repository: repo, targets, limits } = profile;
   if (command === 'timings') return print(await timings(repo, values.run));

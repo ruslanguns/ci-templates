@@ -1,0 +1,16 @@
+{
+  "categories": [
+    { "title": "### ✨ Features", "pattern": "^feat" },
+    { "title": "### 🐛 Bug Fixes", "pattern": "^fix" },
+    { "title": "### 💄 Styles", "pattern": "^style" },
+    { "title": "### ♻️ Refactoring", "pattern": "^refactor" },
+    { "title": "### 📝 Documentation", "pattern": "^docs" },
+    { "title": "### 🏗️ Chores", "pattern": "^chore" },
+    { "title": "### ⚡ Performance", "pattern": "^perf" },
+    { "title": "### 🔧 CI/CD", "pattern": "^ci" }
+  ],
+  "fallback_title": "### Other Changes",
+  "include_unmatched": true,
+  "commit_template": "- {{TITLE}}",
+  "empty_template": "No changes"
+}
