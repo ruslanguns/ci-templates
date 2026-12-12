@@ -1,0 +1,12 @@
+name: Check a tested release candidate
+description: Require an approved dispatch, an exact checkout and a current main branch.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TESTED_SHA: ${{ github.event.inputs.tested_sha }}
+        MANUAL_TESTS: ${{ github.event.inputs.manual_tests }}
+        COVERED: ${{ github.event.inputs.covered }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"

@@ -1,0 +1,39 @@
+name: Prepare JavaScript build tools
+description: Install Node and optional pinned pnpm and Bun without shared build caches.
+inputs:
+  node:
+    description: Node version, as an exact version or major series
+    required: true
+  pnpm:
+    description: Set true to read the exact pnpm version from package.json
+    default: 'false'
+  bun:
+    description: Bun version, or file to use the repository .bun-version
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node }}
+        package-manager-cache: false
+    - shell: bash
+      env:
+        WITH_PNPM: ${{ inputs.pnpm }}
+        BUN_VERSION: ${{ inputs.bun }}
+      run: |
+        set -euo pipefail
+        if [[ "$WITH_PNPM" == true ]]; then
+          manager=$(node -p "require('./package.json').packageManager")
+          [[ "$manager" =~ ^pnpm@[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          npm install --global "$manager"
+          pnpm --version
+        fi
+        if [[ "$BUN_VERSION" == file ]]; then
+          BUN_VERSION=$(tr -d '[:space:]' < .bun-version)
+        fi
+        if [[ -n "$BUN_VERSION" ]]; then
+          [[ "$BUN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          npm install --global "bun@$BUN_VERSION"
+          [[ $(bun --version) == "$BUN_VERSION" ]]
+        fi
