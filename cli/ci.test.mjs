@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { consumers } from './pr.mjs';
 import { affected, build } from './targets.mjs';
 import { usage, reserve } from './usage.mjs';
 
@@ -40,6 +41,10 @@ test('shared paths select all owners, unclassified changes never skip a target',
   const select = files => affected({ targets, ignore: ['docs/**'] }, files);
   assert.deepEqual(select(['docs/guide.md']), []);
   assert.deepEqual(select(['src/b/file']), ['b']);
+  const graph = ['app', 'view', 'api', 'other'].map((name, i) => ({ name, dir: name, deps: [['view'], ['api'], [], []][i] }));
+  assert.deepEqual(consumers(graph, ['api/source']), graph.slice(0, 3));
+  assert.deepEqual(consumers(graph, ['view/source']), graph.slice(0, 2));
+  assert.deepEqual(consumers(graph, ['deleted/source']), graph);
   for (const files of [null, ['api/types'], ['config']]) assert.deepEqual(select(files), ['a', 'b']);
 });
 

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { plan, measure } from '../plan/plan.mjs';
 import { affected, changed, defaultBase, clean, head, build, execute, toolVersion } from './targets.mjs';
+import { quickChecks } from './pr.mjs';
 import { detect } from './init.mjs';
 import { usage, reserve, gh } from './usage.mjs';
 
@@ -17,7 +18,7 @@ const [command] = positionals;
 const print = data => console.log(JSON.stringify(data, (_, v) => v instanceof Map ? Object.fromEntries(v) : v, 2));
 function main() {
   if (!command || command === 'help') {
-    console.log('ci init | doctor | plan [--base REF] | check | build [--target NAME] [--candidate] | usage | release --dry-run');
+    console.log('ci init | doctor | plan [--base REF] | pr --base REF | check | build [--target NAME] [--candidate] | usage | release --dry-run');
     return;
   }
   if (positionals.length !== 1) throw new Error('Expected one command');
@@ -43,6 +44,7 @@ function main() {
     return;
   }
   const base = values.base ?? defaultBase();
+  if (command === 'pr') return quickChecks(profile, values.base ?? 'origin/main', values['dry-run']);
   const selected = affected(profile, changed(base));
   if (command === 'build' || command === 'check') {
     const names = values.target ? [values.target] : selected;
