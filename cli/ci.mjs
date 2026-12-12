@@ -5,20 +5,20 @@ import { plan, measure } from '../plan/plan.mjs';
 import { affected, changed, defaultBase, clean, head, build, execute, toolVersion } from './targets.mjs';
 import { quickChecks } from './pr.mjs';
 import { detect } from './init.mjs';
-import { usage, reserve, gh } from './usage.mjs';
+import { usage, reserve, timings, gh } from './usage.mjs';
 
 const file = '.ci/project.json';
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  base: { type: 'string' }, target: { type: 'string' }, version: { type: 'string' },
+  base: { type: 'string' }, run: { type: 'string' }, target: { type: 'string' }, version: { type: 'string' },
   'dry-run': { type: 'boolean' }, candidate: { type: 'boolean' }, force: { type: 'boolean' },
   json: { type: 'boolean' }, recovery: { type: 'boolean' }, dispatch: { type: 'boolean' },
   'tested-sha': { type: 'string' }, 'manual-tests': { type: 'boolean' }, covered: { type: 'boolean' },
 } });
 const [command] = positionals;
 const print = data => console.log(JSON.stringify(data, (_, v) => v instanceof Map ? Object.fromEntries(v) : v, 2));
-function main() {
+async function main() {
   if (!command || command === 'help') {
-    console.log('ci init | doctor | plan [--base REF] | pr --base REF | check | build [--target NAME] [--candidate] | usage | release --dry-run');
+    console.log('ci init | doctor | plan [--base REF] | pr --base REF | check | build [--target NAME] [--candidate] | usage | timings --run ID | release --dry-run');
     return;
   }
   if (positionals.length !== 1) throw new Error('Expected one command');
@@ -32,6 +32,7 @@ function main() {
   const profile = JSON.parse(readFileSync(file, 'utf8'));
   if (profile.schema !== 1 || !Object.keys(profile.targets ?? {}).length) throw new Error('Configure schema 1 with named targets');
   const { workflow, repository: repo, targets, limits } = profile;
+  if (command === 'timings') return print(await timings(repo, values.run));
   const sha = head();
   if (command === 'doctor') {
     const tools = new Set(['node', 'git', ...Object.values(targets).filter(t => !t.host || t.host === process.platform).flatMap(t => t.tools ?? [])]);
@@ -66,11 +67,16 @@ function main() {
     const remote = names.filter(n => !local.includes(n));
     print({ local, needsAnotherHost: remote });
     if (values.target && !local.length) throw new Error('The requested target needs another host');
-    if (!values['dry-run']) for (const name of local) print(build(name, targets[name], values));
+    if (values['dry-run']) return;
+    for (const name of local) {
+      const start = performance.now();
+      const result = build(name, targets[name], values);
+      print({ name, ...result, elapsedSeconds: Math.round(performance.now() - start) / 1000 });
+    }
     return;
   }
   const readUsage = () => usage({ repo, workflow, sha, runId: process.env.GITHUB_RUN_ID });
-  if (command === 'usage') return print(readUsage());
+  if (command === 'usage') return print(await readUsage());
   const source = workflow ? readFileSync(workflow, 'utf8') : null;
   const demand = source && measure(source);
   if (command === 'plan' || (command === 'release' && !values.dispatch)) {
@@ -91,7 +97,7 @@ function main() {
   if (command === 'guard' && process.env.GITHUB_ACTIONS === 'true' &&
       (workflow !== process.env.GITHUB_WORKFLOW_REF?.split('@')[0].slice(repo.length + 1) ||
       repo !== process.env.GITHUB_REPOSITORY || sha !== process.env.GITHUB_SHA)) throw new Error('Unexpected release source');
-  const used = readUsage();
+  const used = await readUsage();
   print({ used, demand: { minutes: demand.minutes, mib: demand.mib }, limits });
   reserve(used, demand, limits, values.recovery || (command === 'guard' && process.env.RECOVERY === 'true'));
   if (command === 'guard') {
@@ -106,13 +112,13 @@ function main() {
     }
     return;
   }
-  if (gh('repos/' + repo + '/git/ref/heads/main').object.sha !== sha) throw new Error('Main moved');
+  if ((await gh('repos/' + repo + '/git/ref/heads/main')).object.sha !== sha) throw new Error('Main moved');
   execFileSync('gh', ['workflow', 'run', workflow.split('/').pop(), '--repo', repo, '--ref', 'main',
     '-f', 'tested_sha=' + sha, '-f', 'manual_tests=true', '-f', 'covered=true', '-f', 'version=' + values.version,
     '-f', 'recovery=' + Boolean(values.recovery)], { stdio: 'inherit' });
 }
 
-try { main(); } catch (error) {
+try { await main(); } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 }

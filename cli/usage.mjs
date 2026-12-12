@@ -1,17 +1,19 @@
 // GitHub adapter. This is repository operational usage, never an account invoice.
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
-export function gh(path) {
-  const result = execFileSync('gh', ['api', path], {
-    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000, maxBuffer: 16 << 20,
+const run = promisify(execFile);
+export async function gh(path) {
+  const { stdout } = await run('gh', ['api', path], {
+    encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 16 << 20,
   });
-  return JSON.parse(result);
+  return JSON.parse(stdout);
 }
 
-function list(api, path, key, max) {
+async function list(api, path, key, max) {
   const items = [];
   for (let page = 1; ; page++) {
-    const data = api(path + (path.includes('?') ? '&' : '?') + 'per_page=100&page=' + page);
+    const data = await api(path + (path.includes('?') ? '&' : '?') + 'per_page=100&page=' + page);
     if (!Array.isArray(data[key]) || !Number.isSafeInteger(data.total_count) || data.total_count > max) {
       throw new Error('Unbounded or incomplete GitHub history. Keep this batch local.');
     }
@@ -21,12 +23,12 @@ function list(api, path, key, max) {
   }
 }
 
-export function usage({ repo, workflow, sha, runId, now = new Date(), api = gh }) {
+export async function usage({ repo, workflow, sha, runId, now = new Date(), api = gh }) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Expected owner/repository');
   const root = 'repos/' + repo + '/actions/';
   const month = now.toISOString().slice(0, 7);
-  const runs = list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 250);
-  const artifacts = list(api, root + 'artifacts', 'artifacts', 1000);
+  const runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 250);
+  const artifacts = await list(api, root + 'artifacts', 'artifacts', 1000);
   const minutes = {};
   let bytes = 0;
   let jobs = 0;
@@ -43,21 +45,62 @@ export function usage({ repo, workflow, sha, runId, now = new Date(), api = gh }
     if (run.path === workflow && run.head_sha === sha && run.conclusion !== 'skipped') {
       previous.push({ id: run.id, result: run.conclusion });
     }
-    const entries = list(api, root + 'runs/' + run.id + '/jobs?filter=all', 'jobs', 500);
-    if (!entries.length && run.conclusion === 'success') throw new Error('Missing job history');
-    for (const job of entries) {
-      if (job.conclusion === 'skipped' || (!job.started_at && job.conclusion === 'cancelled')) continue;
-      const label = job.labels?.find(value => /^(ubuntu|macos|windows)-/.test(value));
-      const duration = Date.parse(job.completed_at) - Date.parse(job.started_at);
-      if (!label || !Number.isFinite(duration) || duration < 0 || job.status !== 'completed') {
-        throw new Error('Cannot account for job ' + job.id);
+  }
+
+  // Bounded batches avoid a serial round trip per run. Never trust a saved
+  // monthly total for a release. Failed requests stop the next batch.
+  const history = runs.filter(run => String(run.id) !== String(runId));
+  for (let i = 0; i < history.length; i += 4) {
+    await Promise.all(history.slice(i, i + 4).map(async run => {
+      const entries = await list(api, root + 'runs/' + run.id + '/jobs?filter=all', 'jobs', 500);
+      if (!entries.length && run.conclusion === 'success') throw new Error('Missing job history');
+      for (const job of entries) {
+        if (job.conclusion === 'skipped' || (!job.started_at && job.conclusion === 'cancelled')) continue;
+        const label = job.labels?.find(value => /^(ubuntu|macos|windows)-/.test(value));
+        const duration = Date.parse(job.completed_at) - Date.parse(job.started_at);
+        if (!label || !Number.isFinite(duration) || duration < 0 || job.status !== 'completed') {
+          throw new Error('Cannot account for job ' + job.id);
+        }
+        const os = label.split('-')[0];
+        minutes[os] = (minutes[os] ?? 0) + Math.max(1, Math.ceil(duration / 60000));
+        jobs++;
       }
-      const os = label.split('-')[0];
-      minutes[os] = (minutes[os] ?? 0) + Math.max(1, Math.ceil(duration / 60000));
-      jobs++;
-    }
+    }));
   }
   return { month, jobs, minutes, liveMiB: Math.ceil(bytes / 1048576), previous };
+}
+
+// The latest attempt only. Parallel jobs overlap in elapsed time but
+// each occupies its own runner. Queueing and approvals can add idle gaps.
+export async function timings(repo, id, api = gh) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[1-9]\d*$/.test(id ?? '')) {
+    throw new Error('Provide owner/repository and --run ID');
+  }
+  const path = 'repos/' + repo + '/actions/runs/' + id;
+  const run = await api(path);
+  if (run.status !== 'completed') throw new Error('Wait for a completed run');
+  const jobs = (await list(api, path + '/attempts/' + run.run_attempt + '/jobs', 'jobs', 500))
+    .filter(job => job.started_at && job.conclusion !== 'skipped')
+    .map(job => {
+      const start = Date.parse(job.started_at);
+      const end = Date.parse(job.completed_at);
+      if (!Number.isFinite(end - start) || end < start) throw new Error('Missing job timing data');
+      return { name: job.name, result: job.conclusion, start, end, seconds: (end - start) / 1000 };
+    }).sort((a, b) => a.start - b.start);
+  if (!jobs.length) throw new Error('No runner time recorded');
+  const first = jobs[0].start;
+  let last = first;
+  let gaps = 0;
+  for (const { start, end } of jobs) {
+    gaps += Math.max(0, start - last);
+    last = Math.max(last, end);
+  }
+  return {
+    id, attempt: run.run_attempt, sha: run.head_sha, result: run.conclusion,
+    elapsedSeconds: (last - first) / 1000, idleSeconds: gaps / 1000,
+    runnerSeconds: jobs.reduce((sum, job) => sum + job.seconds, 0),
+    jobs: jobs.map(({ name, result, seconds }) => ({ name, result, seconds })),
+  };
 }
 
 export function reserve(used, demand, limits, recovery) {
