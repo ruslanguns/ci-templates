@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { consumers } from './pr.mjs';
 import { affected, build } from './targets.mjs';
-import { usage, reserve } from './usage.mjs';
+import { usage, reserve, timings } from './usage.mjs';
 
-test('reserve the full batch including failed jobs and live transfers, fail closed on gaps', () => {
+test('reserve the full batch including failed jobs and live transfers, fail closed on gaps', async () => {
   const prior = { id: 1, path: 'release.yml', head_sha: 'abc', status: 'completed', conclusion: 'failure' };
   const job = { id: 11, labels: ['windows-2022'], started_at: '2026-03-01T10:00:00Z',
     completed_at: '2026-03-01T10:01:01Z', status: 'completed', conclusion: 'failure' };
@@ -21,7 +21,7 @@ test('reserve the full batch including failed jobs and live transfers, fail clos
     return { total_count: 1, jobs: [job] };
   };
   const read = () => usage({ repo: 'example/app', workflow: prior.path, sha: 'abc', runId: '2', api });
-  const used = read();
+  const used = await read();
   const demand = { minutes: { windows: 5 }, mib: 3 };
   const limits = { minutes: { windows: 7 }, liveMiB: 4 };
   assert.deepEqual(used.minutes, { windows: 2 });
@@ -31,9 +31,19 @@ test('reserve the full batch including failed jobs and live transfers, fail clos
   assert.throws(() => reserve(used, demand, { ...limits, liveMiB: 3 }, true), /artifact/);
   assert.throws(() => reserve(used, demand, { ...limits, minutes: { windows: 6 } }, true), /Monthly/);
   prior.conclusion = 'success';
-  assert.throws(() => reserve(read(), demand, limits, true), /Already released/);
+  const released = await read();
+  assert.throws(() => reserve(released, demand, limits, true), /Already released/);
   job.labels = [];
-  assert.throws(read, /account/);
+  await assert.rejects(read, /account/);
+});
+
+test('timings count overlapping runners once and report gaps separately', async () => {
+  const jobs = [[0, 10], [5, 12], [15, 20]].map(([start, end], id) => ({
+    id, started_at: new Date(start * 1000).toISOString(), completed_at: new Date(end * 1000).toISOString(),
+  }));
+  const result = await timings('example/app', '7', path => path.includes('/attempts/2/jobs')
+    ? { total_count: 3, jobs } : { status: 'completed', run_attempt: 2 });
+  assert.deepEqual([result.elapsedSeconds, result.runnerSeconds, result.idleSeconds], [20, 22, 3]);
 });
 
 test('shared paths select all owners, unclassified changes never skip a target', () => {
