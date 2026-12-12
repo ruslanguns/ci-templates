@@ -18,4 +18,5 @@ done
 echo 'Candidate guard passed.'
 
 node --test ./*/*.test.mjs
+python -B webextension/test_verify.py
 bash publish-image/test.sh
