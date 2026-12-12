@@ -1,23 +1,50 @@
 import { assertion } from './api.mjs';
-import { sign } from 'node:crypto';
+import { createPrivateKey, sign } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute } from 'node:path';
 
+function localKey(prefix) {
+  if (!prefix || !prefix.split('/').every(part => /^[a-zA-Z0-9][\w.-]*$/.test(part))) {
+    throw new Error('Invalid pass prefix');
+  }
+  const read = entry => execFileSync('pass', ['show', prefix + '/' + entry], {
+    encoding: 'utf8', stdio: 'pipe', timeout: 15000, maxBuffer: 16384,
+  }).trim();
+  return {
+    issuer_id: read('issuer-id'),
+    key_id: read('distribution/key-id'),
+    key: read('distribution/private-key'),
+  };
+}
+
 function jwt(key) {
+  const signingKey = createPrivateKey(key.key);
+  if (!key.key_id || !key.issuer_id || signingKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
+    throw new Error('Invalid Apple signing key');
+  }
   const now = Math.floor(Date.now() / 1000);
   return assertion({ alg: 'ES256', kid: key.key_id, typ: 'JWT' }, {
     iss: key.issuer_id, iat: now, exp: now + 300, aud: 'appstoreconnect-v1',
-  }, data => sign('sha256', data, { key: key.key, dsaEncoding: 'ieee-p1363' }));
+  }, data => sign('sha256', data, { key: signingKey, dsaEncoding: 'ieee-p1363' }));
 }
 
 export async function safari({ mode, version, file, env = process.env, request = fetch, notes }) {
   const { ASC_KEY_PATH: path, SAFARI_BUNDLE_ID: bundle, APPLE_TEAM_ID: team } = env;
-  if (!isAbsolute(path || '') || !/^[a-zA-Z0-9.-]+\.[a-zA-Z0-9-]+$/.test(bundle || '')) {
-    throw new Error('Provide ASC_KEY_PATH and SAFARI_BUNDLE_ID');
+  const local = Object.hasOwn(env, 'ASC_PASS_PREFIX');
+  if (local && (mode !== 'status' || env.GITHUB_ACTIONS || path)) {
+    throw new Error('Use pass only for local Safari status without a key file');
   }
-  const token = jwt(JSON.parse(readFileSync(path, 'utf8')));
+  if ((!local && !isAbsolute(path || '')) || !/^[a-zA-Z0-9.-]+\.[a-zA-Z0-9-]+$/.test(bundle || '')) {
+    throw new Error('Provide a Safari bundle ID and an App Store Connect key');
+  }
+  let token;
+  try {
+    token = jwt(local ? localKey(env.ASC_PASS_PREFIX) : JSON.parse(readFileSync(path, 'utf8')));
+  } catch {
+    throw new Error('Could not load the App Store Connect distribution key');
+  }
   async function get(resource, filters) {
     const query = new URLSearchParams(filters);
     const response = await request('https://api.appstoreconnect.apple.com/v1/' + resource + '?' + query,
@@ -33,17 +60,21 @@ export async function safari({ mode, version, file, env = process.env, request =
     'filter[platform]': 'MAC_OS', 'filter[versionString]': version,
   });
   const state = record?.attributes.appStoreState;
-  if (record) {
+  if (record && state !== 'PREPARE_FOR_SUBMISSION') {
     if (['READY_FOR_SALE', 'READY_FOR_DISTRIBUTION'].includes(state)) return { state: 'published' };
     if (['REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REJECTED'].includes(state)) return { state: 'rejected' };
     if (['IN_REVIEW', 'WAITING_FOR_REVIEW', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_APP_STORE'].includes(state)) return { state: 'pending' };
     return { state: 'unknown' };
   }
+  const otherDraft = !record && await get('apps/' + app.id + '/appStoreVersions', {
+    'filter[platform]': 'MAC_OS', 'filter[appStoreState]': 'PREPARE_FOR_SUBMISSION',
+  });
+  if (otherDraft) return { state: 'blocked' };
   const previous = await get('preReleaseVersions', {
     'filter[app]': app.id, 'filter[platform]': 'MAC_OS', 'filter[version]': version,
   });
   if (previous) return { state: 'processing' };
-  if (mode === 'status') return { state: 'absent' };
+  if (mode === 'status') return { state: record ? 'draft' : 'absent' };
   if (mode !== 'submit' || process.platform !== 'darwin' || !/^[A-Z0-9]{10}$/.test(team || '') || !notes) {
     throw new Error('Safari submission requires macOS, APPLE_TEAM_ID and release notes');
   }

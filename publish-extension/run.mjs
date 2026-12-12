@@ -13,11 +13,17 @@ const run = (bin, args, opts = {}) => execFileSync(bin, args, {
 
 export function validate(env) {
   const { STORE, VERSION, MODE = 'verify', PREFIX, FINGERPRINT, GITHUB_REPOSITORY } = env;
+  const safariStatus = STORE === 'safari' && MODE === 'status';
+  if (Object.hasOwn(env, 'ASC_PASS_PREFIX') && (!safariStatus || env.GITHUB_ACTIONS || env.ASC_KEY_PATH)) {
+    throw new Error('Use pass only for local Safari status without a key file');
+  }
   if (Object.hasOwn(env, 'CHROME_ACCESS_TOKEN') && (STORE !== 'chrome' || MODE !== 'status')) {
     throw new Error('Temporary Chrome tokens are restricted to Chrome status');
   }
+  const versionPattern = safariStatus ? /^\d+\.\d+(?:\.\d+)?$/ : /^\d+\.\d+\.\d+$/;
   if (!stores.includes(STORE) || !['verify', 'status', 'submit'].includes(MODE) ||
-      !/^\d+\.\d+\.\d+$/.test(VERSION ?? '') || !/^[a-zA-Z0-9][\w.-]+$/.test(PREFIX ?? '') ||
+      !versionPattern.test(VERSION ?? '') ||
+      !/^[a-zA-Z0-9][\w.-]+$/.test(PREFIX ?? '') ||
       !/^[A-F0-9]{40}$/.test(FINGERPRINT ?? '') ||
       !/^[\w.-]+\/[\w.-]+$/.test(GITHUB_REPOSITORY ?? '')) throw new Error('Invalid release settings');
 }

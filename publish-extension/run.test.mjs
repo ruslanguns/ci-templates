@@ -15,6 +15,12 @@ test('require an explicit target, a plain version and the trusted primary signer
   validate(temporary);
   assert.throws(() => validate({ ...temporary, MODE: 'submit' }));
   assert.throws(() => validate({ ...temporary, STORE: 'firefox' }));
+  const local = { ...env, MODE: 'status', ASC_PASS_PREFIX: 'example/apple', VERSION: '1.0' };
+  validate(local);
+  assert.throws(() => validate({ ...local, VERSION: '1.0.0', MODE: 'submit' }));
+  assert.throws(() => validate({ ...local, GITHUB_ACTIONS: 'true' }));
+  assert.throws(() => validate({ ...local, ASC_KEY_PATH: '/key.json' }));
+  assert.throws(() => validate({ ...env, VERSION: '1.0' }));
   assert.throws(() => validate({ ...env, STORE: '../other' }));
   assert.throws(() => validate({ ...env, VERSION: '1.2.3/../main' }));
   const status = '[GNUPG:] VALIDSIG subkey 2026-01-01 1 0 4 0 1 10 00 ' + fp;
@@ -23,7 +29,7 @@ test('require an explicit target, a plain version and the trusted primary signer
   assert.ok(!signatureValid('[GNUPG:] REVKEYSIG X\n' + status, fp));
 });
 
-test('Safari does not rebuild or submit a version already being reviewed', async t => {
+test('Safari distinguishes a draft, a conflicting version and an existing review', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'apple-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const env = { ASC_KEY_PATH: join(dir, 'key.json'), SAFARI_BUNDLE_ID: 'org.example.app' };
@@ -38,4 +44,13 @@ test('Safari does not rebuild or submit a version already being reviewed', async
     return Response.json({ data: [{ id: '1', attributes }] });
   };
   assert.deepEqual(await safari({ env, mode: 'submit', version: '1.2.3', request }), { state: 'pending' });
+  const draft = async url => {
+    const filter = new URL(url).searchParams;
+    if (url.includes('/preReleaseVersions?')) return Response.json({ data: [] });
+    if (url.includes('/apps?')) return Response.json({ data: [{ id: '1', attributes: { bundleId: env.SAFARI_BUNDLE_ID } }] });
+    const match = filter.get('filter[versionString]') === '1.0' || filter.get('filter[appStoreState]') === 'PREPARE_FOR_SUBMISSION';
+    return Response.json({ data: match ? [{ attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] : [] });
+  };
+  assert.deepEqual(await safari({ env, mode: 'status', version: '1.0', request: draft }), { state: 'draft' });
+  assert.deepEqual(await safari({ env, mode: 'submit', version: '1.2.0', request: draft }), { state: 'blocked' });
 });

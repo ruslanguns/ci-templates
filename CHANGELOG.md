@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check [Safari drafts](docs/stores.md) locally with a distribution key from pass.
+
 - Check [Chrome Web Store status](docs/stores.md) with a short-lived read-only token.
 
 - [Sign and deliver browser extensions](docs/stores.md) to Chrome, Firefox and Safari from a verified GitHub release.
