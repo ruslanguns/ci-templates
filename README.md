@@ -8,12 +8,14 @@ With Node 22.20 or newer, run `npm ci --prefix plan --ignore-scripts --no-audit 
 
 | Command | Purpose |
 | --- | --- |
-| `init` | Create a starter profile in `.ci/project.json` for review |
+| `init` | Create a starter profile in `ci.json` for review |
 | `doctor` / `plan` | Check tools and preview affected targets |
 | `pr --base origin/main --dry-run` | Preview quick tests. Remove `--dry-run` to run them |
 | `check` / `build --candidate` | Run local checks or reuse verified outputs on a clean commit |
 | `timings --run ID` | Compare elapsed time, idle gaps and total runner seconds for one attempt |
 | `usage` / `release --dry-run` | Compare repository usage with the full release plan |
+
+From a clean template checkout, `node plan/sync.mjs ../app ../other` checks for legacy CI directories, unknown actions and stale pins. Add `--write` to update workflow pins to this commit. Review the diff before pushing.
 
 ## Pull requests
 
@@ -29,6 +31,12 @@ With Node 22.20 or newer, run `npm ci --prefix plan --ignore-scripts --no-audit 
 Run `bash test.sh` before upgrading. Roll back the pins and consumer policy together. Breaking changes require a new major version and migration instructions.
 
 For native jobs, set `rust` and optional `targets` or `components` on `setup-js`. The planner counts each static `matrix.include` row with literal `os` and `target`. Declare separate Linux commands under `standalone-jobs` only when they have no transfers or dependents. For mixed workflows, `monthly-limits` checks repository minutes and live storage with `actions: read`. Keep duplicate-version checks in the product.
+
+## Profiles
+
+- [Tauri](tauri/README.md) reads `ci.json` and the existing app metadata. Set `install: 'true'` on `setup-js` for a frozen pnpm or Bun install.
+- [Multi-platform images](multiarch-image/action.yml) take registry credentials, images and explicit tag rules. Use only after approval.
+- [Nix checks](nix-check/action.yml) take a Just recipe and include checkout. No deployment credentials are needed.
 
 ## Browser extensions
 
