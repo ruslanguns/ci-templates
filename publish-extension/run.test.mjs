@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,6 +29,22 @@ test('require an explicit target, a plain version and the trusted primary signer
   assert.ok(signatureValid(status, fp));
   assert.ok(!signatureValid(status, 'B'.repeat(40)));
   assert.ok(!signatureValid('[GNUPG:] REVKEYSIG X\n' + status, fp));
+});
+
+test('Safari refuses a reused export path and an unconfirmed submission before invoking tools', { skip: process.platform === 'win32' }, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'safari-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'fixture.zip');
+  writeFileSync(file, 'fixture');
+  const script = fileURLToPath(new URL('safari.sh', import.meta.url));
+  for (const mode of ['export', 'submit', 'unknown']) {
+    const result = spawnSync('/bin/bash', [script, mode, file, '1.2.3', file], {
+      env: { PATH: dir, APPLE_TEAM_ID: 'EXAMPLE123', SAFARI_BUNDLE_ID: 'org.example.app',
+        CONFIRM_VERSION: '1.2.2', ASC_KEY_PATH: file },
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr.length, 0);
+  }
 });
 
 test('Safari distinguishes a draft, a conflicting version and an existing review', async t => {

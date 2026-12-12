@@ -78,7 +78,7 @@ export async function safari({ mode, version, file, env = process.env, request =
   if (mode !== 'submit' || process.platform !== 'darwin' || !/^[A-Z0-9]{10}$/.test(team || '') || !notes) {
     throw new Error('Safari submission requires macOS, APPLE_TEAM_ID and release notes');
   }
-  execFileSync('bash', [fileURLToPath(new URL('safari.sh', import.meta.url)), file, version, notes],
+  execFileSync('bash', [fileURLToPath(new URL('safari.sh', import.meta.url)), 'submit', file, version, notes],
     { env, stdio: 'inherit', timeout: 1200000 });
   return { state: 'submitted' };
 }
