@@ -12,7 +12,7 @@ function requireLimit(value, field) {
 
 // Count every declared job, even when its condition might skip it. The first
 // profile deliberately excludes fan-out and nested workflows with unknown cost.
-export function plan(source) {
+export function measure(source) {
   const workflow = parse(source, { maxAliasCount: 0 });
   if (Object.keys(workflow.on ?? {}).join() !== 'workflow_dispatch') {
     throw new Error('Expected only workflow_dispatch');
@@ -72,9 +72,19 @@ export function plan(source) {
   if (!root['runs-on'].startsWith('ubuntu-') || root['continue-on-error']) {
     throw new Error(rootName + ' must be a blocking Linux job');
   }
+  const minutes = {};
+  for (const [label, value] of runners) {
+    const os = label.split('-')[0];
+    minutes[os] = (minutes[os] ?? 0) + value;
+  }
+  return { minutes, mib, files, jobs: jobs.length, runners };
+}
+
+export function plan(source) {
+  const { runners, jobs, files, mib } = measure(source);
   return [
     '### Release resource limits',
-    jobs.length + ' jobs. Combined job timeouts by runner:',
+    jobs + ' jobs. Combined job timeouts by runner:',
     ...Array.from(runners, ([runner, minutes]) => '- ' + runner + ': ' + minutes + ' min'),
     '',
     'Temporary uploads: at most ' + files + ' files, ' + mib + ' MiB before compression, retained for one day.',
