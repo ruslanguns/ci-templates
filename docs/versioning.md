@@ -12,6 +12,12 @@ A release tag identifies a reviewed snapshot. The workflow generator resolves th
 
 The v1 contract covers action inputs and outputs, CLI commands and schema 1 profiles. Internal scripts and log wording can change. Existing `.ci/project.json` profiles still load. To migrate, move the file to `ci.json`, update path filters and remove the old copy. The loader rejects ambiguous profiles.
 
+## Who writes the changelog?
+
+Maintainers write this library's [changelog](../CHANGELOG.md) by hand. Add user-facing changes under `Unreleased` and give that section a version at release time.
+
+Tauri apps can automate this during release preparation. [notes.mjs](../tauri/notes.mjs) drafts notes from Git history and [prepare.mjs](../tauri/prepare.mjs) inserts the supplied notes into the app's changelog unless you pass `--version-only`.
+
 ## Upgrade a group of consumers
 
 From a clean checkout of the chosen release, install the locked planner dependency and preview changes.
