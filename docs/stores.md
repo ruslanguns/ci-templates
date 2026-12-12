@@ -50,6 +50,8 @@ For Chrome `status`, pass a short-lived `CHROME_ACCESS_TOKEN` with the [chromewe
 
 For Chrome `submit` on GitHub Actions, a protected job can supply a separate `CHROME_SUBMISSION_TOKEN` scoped to `https://www.googleapis.com/auth/chromewebstore`. Use a short lifetime and omit both other credentials. Only the first manual dispatch on main with the confirmed version is accepted. Signature and package checks still run before contacting the store.
 
+If upload succeeded but review submission failed, check the exact draft in the Chrome dashboard first. The status API cannot verify draft contents. Only for that confirmed draft, set `CHROME_CONFIRMED_DRAFT` to its version with the temporary submission token. This skips upload and requests review. Leave it empty for a new upload.
+
 For local use run `node ../ci-templates/publish-extension/run.mjs` from the app with `GITHUB_REPOSITORY=owner/repo`, `STORE`, `VERSION`, `PREFIX`, `FINGERPRINT` and `MODE`. Safari packages the validated extension, checks the signed installer and submits with automatic release after approval. The default `verify` checks the ZIP only. A successful submission is distinct from a live listing.
 
 Before publication, run `bash publish-extension/safari.sh export "$PWD/app-safari.zip" 1.2.3 "$PWD/app.pkg"` on the configured Mac. Set the app name, bundle ID and team above. Override `SAFARI_EXTENSION_ID` if the extension suffix differs from `.Extension`. This checks both signed bundles and the installer without fastlane or an upload. Use a new output path.

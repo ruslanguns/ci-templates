@@ -106,6 +106,13 @@ test('submission tokens require an isolated first dispatch and matching version'
   assert.equal((await chrome(submit)).state, 'submitted');
   assert.deepEqual(request.calls.map(c => c.url.split(':').at(-1)), ['fetchStatus', 'upload', 'publish']);
   assert.ok(request.calls.every(c => c.init.headers.authorization === 'Bearer fixture'));
+  request.calls.length = 0;
+  await assert.rejects(chrome({ ...submit, env: { ...trial, CHROME_CONFIRMED_DRAFT: '1.2.2' } }), /draft/);
+  assert.deepEqual(request.calls.map(c => c.url.split(':').at(-1)), ['fetchStatus']);
+  request.calls.length = 0;
+  const draft = { ...submit, env: { ...trial, CHROME_CONFIRMED_DRAFT: '1.2.3' } };
+  assert.equal((await chrome(draft)).state, 'submitted');
+  assert.deepEqual(request.calls.map(c => c.url.split(':').at(-1)), ['fetchStatus', 'publish']);
 });
 
 test('reports rejected upload without attempting publication', async t => {
@@ -186,6 +193,6 @@ test('identifies a failed review request without leaking the response or retryin
   const file = await zipFixture(t);
   await assert.rejects(chrome({ mode: 'submit', version: '1.2.3', file, env,
     request: (url, opts) => url.endsWith(':publish') ? response({ error: { message: 'Missing permission justification for private data' } }, 400) : request(url, opts),
-  }), { message: 'Chrome review request after successful upload failed (HTTP 400) Check privacy and permission justifications.' });
+  }), { message: 'Chrome review request failed (HTTP 400) Check privacy and permission justifications.' });
   assert.equal(request.calls.filter(c => c.url.endsWith(':upload')).length, 1);
 });

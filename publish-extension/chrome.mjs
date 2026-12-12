@@ -68,17 +68,23 @@ export async function chrome({ mode, version, file, env = process.env, request =
   if (!live?.distributionChannels?.length || live.state !== 'PUBLISHED') return { state: 'unknown', id };
   if (mode === 'status') return { state: 'absent', id };
   if (mode !== 'submit') throw new Error('Invalid mode');
-  const upload = await json(request, api + '/upload' + path + ':upload', {
-    method: 'POST', headers: { ...auth, 'content-type': 'application/zip' }, body: await readFile(file),
-  }, false, 'Chrome ZIP upload');
-  if (upload.uploadState === 'FAILED') return { state: 'rejected', id };
-  if (upload.uploadState === 'IN_PROGRESS') return { state: 'processing', id };
-  if (upload.uploadState !== 'SUCCEEDED' || upload.crxVersion !== version || upload.itemId !== id) {
-    return { state: 'unknown', id };
+  // fetchStatus omits unsubmitted drafts. The operator must confirm the version in the dashboard.
+  if (env.CHROME_CONFIRMED_DRAFT) {
+    if (!temporary || env.CHROME_CONFIRMED_DRAFT !== version || pending ||
+        current.lastAsyncUploadState === 'FAILED') throw new Error('Unconfirmed or conflicting Chrome draft');
+  } else {
+    const upload = await json(request, api + '/upload' + path + ':upload', {
+      method: 'POST', headers: { ...auth, 'content-type': 'application/zip' }, body: await readFile(file),
+    }, false, 'Chrome ZIP upload');
+    if (upload.uploadState === 'FAILED') return { state: 'rejected', id };
+    if (upload.uploadState === 'IN_PROGRESS') return { state: 'processing', id };
+    if (upload.uploadState !== 'SUCCEEDED' || upload.crxVersion !== version || upload.itemId !== id) {
+      return { state: 'unknown', id };
+    }
   }
   const published = await json(request, api + path + ':publish', {
     method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}',
-  }, false, 'Chrome review request after successful upload');
+  }, false, 'Chrome review request');
   const state = stateOf(published.state);
   return { state: state === 'pending' ? 'submitted' : state, id };
 }
