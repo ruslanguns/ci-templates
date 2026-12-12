@@ -5,10 +5,14 @@ import { plan, measure } from '../plan/plan.mjs';
 import { affected, changed, defaultBase, clean, head, build, execute, toolVersion } from './targets.mjs';
 import { quickChecks } from './pr.mjs';
 import { detect } from './init.mjs';
+import { example, version } from './example.mjs';
 import { readProfile, writeProfile } from './profile.mjs';
 import { usage, reserve, timings, gh } from './usage.mjs';
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+const args = process.argv.slice(2);
+if (args[0] === '--version') args[0] = 'version';
+const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
+  write: { type: 'boolean' },
   base: { type: 'string' }, run: { type: 'string' }, target: { type: 'string' }, version: { type: 'string' },
   'dry-run': { type: 'boolean' }, candidate: { type: 'boolean' }, force: { type: 'boolean' },
   json: { type: 'boolean' }, recovery: { type: 'boolean' }, dispatch: { type: 'boolean' },
@@ -17,7 +21,16 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: {
 const [command] = positionals;
 const print = data => console.log(JSON.stringify(data, (_, v) => v instanceof Map ? Object.fromEntries(v) : v, 2));
 async function main() {
+  if (command === 'example') {
+    if (positionals.length !== 2 || Object.keys(values).some(key => key !== 'write')) {
+      throw new Error('Use ci example pr|release|nix [--write]');
+    }
+    return example(positionals[1], values.write);
+  }
+  if (values.write) throw new Error('--write requires example');
+  if (command === 'version') return console.log(version);
   if (!command || command === 'help') {
+    console.log('ci ' + version + ' | example pr|release|nix [--write]');
     console.log('ci init | doctor | plan [--base REF] | pr --base REF | check | build [--target NAME] [--candidate] | usage | timings --run ID | release --dry-run');
     return;
   }
