@@ -34,3 +34,32 @@ test('sum job timeouts by runner and reject unbounded work', () => {
     ['workflow_dispatch', 'push', /workflow_dispatch/],
   ]) assert.throws(() => plan(workflow.replace(before, after)), reason);
 });
+
+test('count each literal matrix row, including ARM and repeated labels', () => {
+  const matrix = workflow.replace('":15}', '":25,"ubuntu-24.04-arm":10}')
+    .replace('artifact-mib: 8', 'artifact-mib: 24')
+    .replace('needs: prepare\n    runs-on: ubuntu-24.04', `needs: prepare
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: one}
+          - {os: ubuntu-24.04, target: two}
+          - {os: ubuntu-24.04-arm, target: arm}
+    runs-on: \${{ matrix.os }}`)
+    .replace('name: archive', 'name: "archive-${{ matrix.target }}"');
+  assert.match(plan(matrix), /4 jobs[\s\S]*ubuntu-24.04: 25 min[\s\S]*3 files, 24 MiB/);
+  assert.throws(() => plan(matrix.replace('target: two', 'target: one')), /unique/);
+  assert.throws(() => plan(matrix.replace('":25', '":24')), /timeout budget/);
+  assert.throws(() => plan(matrix.replace('include:', 'extra: [1, 2]\n        include:')), /matrix/);
+});
+
+test('isolate standalone commands and require preflight success after skips', () => {
+  const separate = workflow.replace('artifact-mib: 8', 'artifact-mib: 8\n          standalone-jobs: lint')
+    + '  lint: {runs-on: ubuntu-24.04, timeout-minutes: 10, steps: []}\n';
+  const condition = "needs.prepare.result == 'success' && !cancelled() && github.run_attempt == 1";
+  const gated = separate.replace('needs: prepare', 'needs: prepare\n    if: ' + condition);
+  assert.match(plan(gated), /2 jobs/);
+  assert.throws(() => plan(gated.replace('needs: prepare', 'needs: [prepare, lint]')), /standalone/);
+  assert.throws(() => plan(gated.replace(condition, condition + ' || always()')), /bypass/);
+  assert.throws(() => plan(gated.replace('standalone-jobs: lint', 'standalone-jobs: package')), /standalone/);
+});

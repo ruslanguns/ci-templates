@@ -10,6 +10,15 @@ inputs:
   bun:
     description: Bun version, or file to use the repository .bun-version
     default: ''
+  rust:
+    description: Optional Rust toolchain for native builds
+    default: ''
+  targets:
+    description: Comma-separated Rust compilation targets
+    default: ''
+  components:
+    description: Optional Rust components such as rustfmt and clippy
+    default: ''
 runs:
   using: composite
   steps:
@@ -37,3 +46,9 @@ runs:
           npm install --global "bun@$BUN_VERSION"
           [[ $(bun --version) == "$BUN_VERSION" ]]
         fi
+    - if: inputs.rust != ''
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+      with:
+        toolchain: ${{ inputs.rust }}
+        targets: ${{ inputs.targets }}
+        components: ${{ inputs.components }}
