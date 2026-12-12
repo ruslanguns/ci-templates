@@ -12,6 +12,7 @@ With Node 22.20 or newer, run `npm ci --prefix plan --ignore-scripts --no-audit 
 | `doctor` / `plan` | Check tools and preview affected targets |
 | `pr --base origin/main --dry-run` | Preview quick tests. Remove `--dry-run` to run them |
 | `check` / `build --candidate` | Run local checks or reuse verified outputs on a clean commit |
+| `timings --run ID` | Compare elapsed time, idle gaps and total runner seconds for one attempt |
 | `usage` / `release --dry-run` | Compare repository usage with the full release plan |
 
 ## Pull requests
