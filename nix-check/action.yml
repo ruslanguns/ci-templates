@@ -1,0 +1,21 @@
+name: Check a Nix development shell
+description: Run a Just recipe with the repository's locked tools on Linux.
+inputs:
+  recipe:
+    description: Just recipe and optional subcommands, separated by spaces
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+    - shell: bash
+      env:
+        RECIPE: ${{ inputs.recipe }}
+      run: |
+        set -euo pipefail
+        [[ "$RECIPE" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*(\ [a-zA-Z0-9_][a-zA-Z0-9_-]*)*$ ]]
+        read -ra args <<< "$RECIPE"
+        nix develop --command just "${args[@]}"

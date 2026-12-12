@@ -10,6 +10,9 @@ inputs:
   bun:
     description: Bun version, or file to use the repository .bun-version
     default: ''
+  install:
+    description: Install dependencies with the frozen pnpm or Bun lockfile
+    default: 'false'
   rust:
     description: Optional Rust toolchain for native builds
     default: ''
@@ -29,6 +32,7 @@ runs:
     - shell: bash
       env:
         WITH_PNPM: ${{ inputs.pnpm }}
+        FROZEN: ${{ inputs.install }}
         BUN_VERSION: ${{ inputs.bun }}
       run: |
         set -euo pipefail
@@ -45,6 +49,19 @@ runs:
           [[ "$BUN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           npm install --global "bun@$BUN_VERSION"
           [[ $(bun --version) == "$BUN_VERSION" ]]
+        fi
+        if [[ -f ci.json ]] && node -e 'process.exit(require("./ci.json").tauri ? 0 : 1)'; then
+          node -e 'console.log("TAURI_CI=" + require("node:path").resolve(process.env.GITHUB_ACTION_PATH, "..", "tauri"))' >> "$GITHUB_ENV"
+        fi
+        if [[ "$FROZEN" == true ]]; then
+          if [[ "$WITH_PNPM" == true ]]; then
+            pnpm install --frozen-lockfile
+          elif [[ -n "$BUN_VERSION" ]]; then
+            bun install --frozen-lockfile
+          else
+            echo "Set pnpm or bun for a frozen install" >&2
+            exit 1
+          fi
         fi
     - if: inputs.rust != ''
       uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
