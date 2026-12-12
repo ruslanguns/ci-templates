@@ -56,7 +56,7 @@ export async function chrome({ mode, version, file, env = process.env, request =
   const token = temporary ?? await accessToken(request, env.CHROME_SERVICE_ACCOUNT_JSON);
   const path = '/v2/publishers/' + publisher + '/items/' + id;
   const auth = { authorization: 'Bearer ' + token };
-  const current = await json(request, api + path + ':fetchStatus', { headers: auth });
+  const current = await json(request, api + path + ':fetchStatus', { headers: auth }, false, 'Chrome status');
   if (temporary && current.itemId !== id) throw new Error('Unexpected Chrome item');
   const live = current.publishedItemRevisionStatus;
   const pending = current.submittedItemRevisionStatus;
@@ -70,7 +70,7 @@ export async function chrome({ mode, version, file, env = process.env, request =
   if (mode !== 'submit') throw new Error('Invalid mode');
   const upload = await json(request, api + '/upload' + path + ':upload', {
     method: 'POST', headers: { ...auth, 'content-type': 'application/zip' }, body: await readFile(file),
-  });
+  }, false, 'Chrome ZIP upload');
   if (upload.uploadState === 'FAILED') return { state: 'rejected', id };
   if (upload.uploadState === 'IN_PROGRESS') return { state: 'processing', id };
   if (upload.uploadState !== 'SUCCEEDED' || upload.crxVersion !== version || upload.itemId !== id) {
@@ -78,7 +78,7 @@ export async function chrome({ mode, version, file, env = process.env, request =
   }
   const published = await json(request, api + path + ':publish', {
     method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}',
-  });
+  }, false, 'Chrome review request after successful upload');
   const state = stateOf(published.state);
   return { state: state === 'pending' ? 'submitted' : state, id };
 }

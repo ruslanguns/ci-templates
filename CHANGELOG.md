@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resolve Firefox listing IDs for upload validation and identify the store step that failed.
+
 - Export and verify a signed [Safari installer](docs/stores.md) before publishing.
 
 - Submit [Chrome extensions](docs/stores.md) with a dedicated short-lived token on an approved GitHub dispatch.

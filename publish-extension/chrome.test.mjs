@@ -167,7 +167,7 @@ test('rejects empty or mixed temporary credentials and submission before any req
 
 test('a failed or mismatched Chrome lookup never retries or discloses the response', async () => {
   const trial = { ...env, CHROME_SERVICE_ACCOUNT_JSON: '', CHROME_ACCESS_TOKEN: 'fixture' };
-  for (const [status, message] of [[401, 'Store request failed (HTTP 401)'], [200, 'Unexpected Chrome item']]) {
+  for (const [status, message] of [[401, 'Chrome status failed (HTTP 401)'], [200, 'Unexpected Chrome item']]) {
     let calls = 0;
     const request = async () => {
       calls++;
@@ -176,4 +176,16 @@ test('a failed or mismatched Chrome lookup never retries or discloses the respon
     await assert.rejects(chrome({ mode: 'status', env: trial, request }), { message });
     assert.equal(calls, 1);
   }
+});
+
+test('identifies a failed review request without leaking the response or retrying', async t => {
+  const request = mockRequest({
+    statusBody: { publishedItemRevisionStatus: { state: 'PUBLISHED', distributionChannels: [{ crxVersion: '1.2.2' }] } },
+    uploadBody: { itemId: 'extension', uploadState: 'SUCCEEDED', crxVersion: '1.2.3' },
+  });
+  const file = await zipFixture(t);
+  await assert.rejects(chrome({ mode: 'submit', version: '1.2.3', file, env,
+    request: (url, opts) => url.endsWith(':publish') ? response({ error: { message: 'Missing permission justification for private data' } }, 400) : request(url, opts),
+  }), { message: 'Chrome review request after successful upload failed (HTTP 400) Check privacy and permission justifications.' });
+  assert.equal(request.calls.filter(c => c.url.endsWith(':upload')).length, 1);
 });
