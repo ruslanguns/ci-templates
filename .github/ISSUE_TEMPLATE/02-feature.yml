@@ -1,0 +1,14 @@
+name: Suggest a feature
+description: Tell us what you want to make easier.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Browse the workflows](https://github.com/ruslanguns/ci-templates#choose-a-workflow) or [look for an existing idea](https://github.com/ruslanguns/ci-templates/issues). A short example is enough.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do?
+      placeholder: I want to see why a test was skipped so I can fix my path filters locally.
+    validations:
+      required: true
