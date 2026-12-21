@@ -64,3 +64,16 @@ A candidate requires a clean commit. Each output pattern must match one nonempty
 | `timings --run 123` | Elapsed time, idle gaps and summed runner seconds for one attempt |
 
 For remote reads add `"repository": "example/app"` to your profile. For release planning add `"workflow": ".github/workflows/release.yml"`. Check the billing account separately. [Release rehearsal →](../examples/release.md)
+
+## Private release runners
+
+Use a literal selector such as `runs-on: [self-hosted, linux, x64, app-release]`.
+Declare its combined timeout under `self-hosted/linux/x64/app-release` in
+`runner-minutes`. Use linux, windows or macos with x64 or arm64 and a
+hyphenated pool name. Preparation must run on Linux. Only use isolated
+workers trusted with the job's environment. Labels route jobs and cannot
+restrict which workflows can request a runner.
+
+The monthly report counts private runtime separately in `privateMinutes`.
+Hosted reservations exclude private time. Artifact bounds apply to both.
+The guard reads at most 500 runs per month and rejects incomplete history.
