@@ -69,6 +69,19 @@ function checkCondition(id, job, rootName) {
   }
 }
 
+// Private jobs require a literal OS, architecture and dedicated pool. The
+// full selector is budgeted, so two pools cannot share a timeout by accident.
+function runnerKey(labels) {
+  if (typeof labels === 'string') {
+    return /^(?:ubuntu-\d+\.\d+(?:-arm)?|(?:windows|macos)-\d+(?:\.\d+)?)$/.test(labels) ? labels : null;
+  }
+  if (!Array.isArray(labels) || labels.length !== 4 || !labels.every(label => typeof label === 'string')) return null;
+  const [kind, os, arch, pool] = labels;
+  if (kind !== 'self-hosted' || !['linux', 'windows', 'macos'].includes(os) ||
+      !['x64', 'arm64'].includes(arch) || !/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(pool)) return null;
+  return labels.join('/');
+}
+
 export function measure(source) {
   const workflow = parse(source, { maxAliasCount: 0 });
   if (Object.keys(workflow.on ?? {}).join() !== 'workflow_dispatch') {
@@ -92,10 +105,8 @@ export function measure(source) {
   let files = 0;
 
   for (const [id, job] of jobs) {
-    const runner = job['runs-on'];
-    if (job.uses || typeof runner !== 'string' ||
-        !/^(?:ubuntu-\d+\.\d+(?:-arm)?|(?:windows|macos)-\d+(?:\.\d+)?)$/.test(runner) ||
-        !Object.hasOwn(limits, runner)) {
+    const runner = runnerKey(job['runs-on']);
+    if (job.uses || !runner || !Object.hasOwn(limits, runner)) {
       throw new Error(id + ' has an unbudgeted runner, matrix or called workflow');
     }
     checkCondition(id, job, rootName);
@@ -124,11 +135,12 @@ export function measure(source) {
       }
     }
   }
-  if (!root['runs-on'].startsWith('ubuntu-') || root['continue-on-error']) {
+  if (!/^(ubuntu-|self-hosted\/linux\/)/.test(runnerKey(root['runs-on'])) || root['continue-on-error']) {
     throw new Error(rootName + ' must be a blocking Linux job');
   }
   const minutes = {};
   for (const [label, value] of runners) {
+    if (label.startsWith('self-hosted/')) continue; // no hosted minutes to reserve
     const os = label.split('-')[0];
     minutes[os] = (minutes[os] ?? 0) + value;
   }
@@ -136,14 +148,16 @@ export function measure(source) {
 }
 
 export function plan(source) {
-  const { runners, jobs, files, mib } = measure(source);
+  const { runners, jobs, files, mib, minutes } = measure(source);
   return [
     '### Release resource limits',
     jobs + (jobs === 1 ? ' job.' : ' jobs.') + ' Combined job timeouts by runner:',
     ...Array.from(runners, ([runner, minutes]) => '- ' + runner + ': ' + minutes + ' min'),
     '',
     'Temporary uploads: at most ' + files + (files === 1 ? ' file, ' : ' files, ') + mib + ' MiB before compression, retained for one day.',
-    'These are declared limits. Check remaining account minutes, storage and spending controls separately.',
+    Object.keys(minutes).length
+      ? 'These are declared limits. Check remaining account minutes, storage and spending controls separately.'
+      : 'No hosted minutes reserved. Check artifact storage and spending controls separately.',
   ].join('\n');
 }
 

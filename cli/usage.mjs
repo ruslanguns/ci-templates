@@ -27,9 +27,10 @@ export async function usage({ repo, workflow, sha, runId, now = new Date(), api 
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Expected owner/repository');
   const root = 'repos/' + repo + '/actions/';
   const month = now.toISOString().slice(0, 7);
-  const runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 250);
+  const runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 500);
   const artifacts = await list(api, root + 'artifacts', 'artifacts', 1000);
   const minutes = {};
+  let privateMinutes = 0;
   let bytes = 0;
   let jobs = 0;
   const previous = [];
@@ -56,18 +57,23 @@ export async function usage({ repo, workflow, sha, runId, now = new Date(), api 
       if (!entries.length && run.conclusion === 'success') throw new Error('Missing job history');
       for (const job of entries) {
         if (job.conclusion === 'skipped' || (!job.started_at && job.conclusion === 'cancelled')) continue;
+        const privateRunner = job.labels?.includes('self-hosted');
         const label = job.labels?.find(value => /^(ubuntu|macos|windows)-/.test(value));
         const duration = Date.parse(job.completed_at) - Date.parse(job.started_at);
-        if (!label || !Number.isFinite(duration) || duration < 0 || job.status !== 'completed') {
+        if ((!label && !privateRunner) || !Number.isFinite(duration) || duration < 0 || job.status !== 'completed') {
           throw new Error('Cannot account for job ' + job.id);
         }
-        const os = label.split('-')[0];
-        minutes[os] = (minutes[os] ?? 0) + Math.max(1, Math.ceil(duration / 60000));
+        const elapsed = Math.max(1, Math.ceil(duration / 60000));
+        if (privateRunner) privateMinutes += elapsed;
+        else {
+          const os = label.split('-')[0];
+          minutes[os] = (minutes[os] ?? 0) + elapsed;
+        }
         jobs++;
       }
     }));
   }
-  return { month, jobs, minutes, liveMiB: Math.ceil(bytes / 1048576), previous };
+  return { month, jobs, minutes, privateMinutes, liveMiB: Math.ceil(bytes / 1048576), previous };
 }
 
 // The latest attempt only. Parallel jobs overlap in elapsed time but

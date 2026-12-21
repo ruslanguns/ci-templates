@@ -33,6 +33,11 @@ test('reserve the full batch including failed jobs and live transfers, fail clos
   prior.conclusion = 'success';
   const released = await read();
   assert.throws(() => reserve(released, demand, limits, true), /Already released/);
+  job.labels = ['self-hosted', 'linux', 'x64', 'loop-pilot'];
+  const local = await read();
+  assert.equal(local.privateMinutes, 2);
+  assert.deepEqual(local.minutes, {});
+  assert.equal(local.liveMiB, 1);
   job.labels = [];
   await assert.rejects(read, /account/);
 });
@@ -78,4 +83,21 @@ test('candidate reuse requires a clean source and unchanged output bytes', t => 
   assert.deepEqual(rebuilt.outputs, first.outputs);
   writeFileSync('untracked', 'changed');
   assert.throws(run, /isolate/);
+});
+
+test('read a busy month past 250 runs and reject incomplete or oversized history', async () => {
+  let total = 318;
+  const api = async path => {
+    if (path.includes('/artifacts?')) return { total_count: 0, artifacts: [] };
+    if (path.includes('/jobs?')) return { total_count: 0, jobs: [] };
+    const start = (Number(new URLSearchParams(path.split('?')[1]).get('page')) - 1) * 100;
+    return { total_count: total, workflow_runs: Array.from({ length: Math.min(100, 318 - start) },
+      (_, i) => ({ id: start + i + 1, path: 'pr.yml', head_sha: 'abc', status: 'completed', conclusion: 'skipped' })) };
+  };
+  const read = () => usage({ repo: 'example/app', api });
+  assert.equal((await read()).jobs, 0);
+  total = 319;
+  await assert.rejects(read, /truncated/);
+  total = 501;
+  await assert.rejects(read, /Unbounded/);
 });

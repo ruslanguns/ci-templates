@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { plan } from './plan.mjs';
+import { measure, plan } from './plan.mjs';
 
 const pin = 'a'.repeat(40);
 const workflow = `
@@ -62,4 +62,19 @@ test('isolate standalone commands and require preflight success after skips', ()
   assert.throws(() => plan(gated.replace('needs: prepare', 'needs: [prepare, lint]')), /standalone/);
   assert.throws(() => plan(gated.replace(condition, condition + ' || always()')), /bypass/);
   assert.throws(() => plan(gated.replace('standalone-jobs: lint', 'standalone-jobs: package')), /standalone/);
+});
+
+test('private runners retain explicit time and transfer budgets without reserving hosted minutes', () => {
+  const local = workflow.replaceAll('runs-on: ubuntu-24.04', 'runs-on: [self-hosted, linux, x64, app-release]')
+    .replace('ubuntu-24.04', 'self-hosted/linux/x64/app-release');
+  assert.deepEqual(measure(local).minutes, {});
+  assert.match(plan(local), /No hosted minutes reserved/);
+  assert.match(plan(workflow), /Check remaining account minutes/);
+  assert.match(plan(local), /app-release: 15 min/);
+  assert.throws(() => plan(local.replace('minutes: 10', 'minutes: 11')), /timeout budget/);
+  assert.throws(() => plan(local.replace('max-mib: 8', 'max-mib: 9')), /workflow budget/);
+  assert.throws(() => plan(local.replaceAll('linux', 'windows')), /blocking Linux/);
+  for (const bad of ['other-release', 'app-release, extra', '"${{ inputs.pool }}"', '[app-release]']) {
+    assert.throws(() => plan(local.replace('app-release', bad)), /unbudgeted/);
+  }
 });
