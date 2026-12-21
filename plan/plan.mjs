@@ -148,14 +148,16 @@ export function measure(source) {
 }
 
 export function plan(source) {
-  const { runners, jobs, files, mib } = measure(source);
+  const { runners, jobs, files, mib, minutes } = measure(source);
   return [
     '### Release resource limits',
     jobs + (jobs === 1 ? ' job.' : ' jobs.') + ' Combined job timeouts by runner:',
     ...Array.from(runners, ([runner, minutes]) => '- ' + runner + ': ' + minutes + ' min'),
     '',
     'Temporary uploads: at most ' + files + (files === 1 ? ' file, ' : ' files, ') + mib + ' MiB before compression, retained for one day.',
-    'These are declared limits. Check remaining account minutes, storage and spending controls separately.',
+    Object.keys(minutes).length
+      ? 'These are declared limits. Check remaining account minutes, storage and spending controls separately.'
+      : 'No hosted minutes reserved. Check artifact storage and spending controls separately.',
   ].join('\n');
 }
 

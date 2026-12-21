@@ -68,6 +68,8 @@ test('private runners retain explicit time and transfer budgets without reservin
   const local = workflow.replaceAll('runs-on: ubuntu-24.04', 'runs-on: [self-hosted, linux, x64, app-release]')
     .replace('ubuntu-24.04', 'self-hosted/linux/x64/app-release');
   assert.deepEqual(measure(local).minutes, {});
+  assert.match(plan(local), /No hosted minutes reserved/);
+  assert.match(plan(workflow), /Check remaining account minutes/);
   assert.match(plan(local), /app-release: 15 min/);
   assert.throws(() => plan(local.replace('minutes: 10', 'minutes: 11')), /timeout budget/);
   assert.throws(() => plan(local.replace('max-mib: 8', 'max-mib: 9')), /workflow budget/);
