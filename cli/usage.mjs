@@ -56,7 +56,9 @@ export async function usage({ repo, workflow, sha, runId, now = new Date(), api 
       const entries = await list(api, root + 'runs/' + run.id + '/jobs?filter=all', 'jobs', 500);
       if (!entries.length && run.conclusion === 'success') throw new Error('Missing job history');
       for (const job of entries) {
-        if (job.conclusion === 'skipped' || (!job.started_at && job.conclusion === 'cancelled')) continue;
+        // Cancelled before any runner took it, a job can still carry times, and end before it starts.
+        const never = job.conclusion === 'cancelled' && (!job.started_at || job.runner_name === null || job.runner_name === '');
+        if (job.conclusion === 'skipped' || never) continue;
         const privateRunner = job.labels?.includes('self-hosted');
         const label = job.labels?.find(value => /^(ubuntu|macos|windows)-/.test(value));
         const duration = Date.parse(job.completed_at) - Date.parse(job.started_at);
