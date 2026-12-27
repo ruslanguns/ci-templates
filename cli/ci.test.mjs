@@ -38,6 +38,12 @@ test('reserve the full batch including failed jobs and live transfers, fail clos
   assert.equal(local.privateMinutes, 2);
   assert.deepEqual(local.minutes, {});
   assert.equal(local.liveMiB, 1);
+  const begun = job.started_at;
+  Object.assign(job, { conclusion: 'cancelled', started_at: '2026-03-01T10:01:02Z', runner_name: null });
+  assert.equal((await read()).privateMinutes, 0);
+  job.runner_name = 'linux';
+  await assert.rejects(read, /account/);
+  Object.assign(job, { conclusion: 'failure', started_at: begun });
   job.labels = [];
   await assert.rejects(read, /account/);
 });

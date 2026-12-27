@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A job cancelled before a runner took it no longer stops the next release.
+
 - Check [localized store listings](docs/stores.md#localized-listings), sync Firefox and prepare Safari metadata and app icons.
 
 - Resolve Firefox listing IDs for upload validation and identify the store step that failed.
