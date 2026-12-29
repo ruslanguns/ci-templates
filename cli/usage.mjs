@@ -27,7 +27,7 @@ export async function usage({ repo, workflow, sha, runId, now = new Date(), api 
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Expected owner/repository');
   const root = 'repos/' + repo + '/actions/';
   const month = now.toISOString().slice(0, 7);
-  const runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 500);
+  const runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 1000);
   const artifacts = await list(api, root + 'artifacts', 'artifacts', 1000);
   const minutes = {};
   let privateMinutes = 0;
