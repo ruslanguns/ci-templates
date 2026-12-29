@@ -107,3 +107,28 @@ test('read a busy month past 250 runs and reject incomplete or oversized history
   total = 501;
   await assert.rejects(read, /Unbounded/);
 });
+
+test('private releases check storage, active work and this revision without monthly job history', async () => {
+  const sha = 'a'.repeat(40);
+  const prior = { id: 1, path: 'release.yml', head_sha: sha, status: 'completed', conclusion: 'failure' };
+  const current = { ...prior, id: 2, status: 'in_progress' };
+  let busy = false;
+  const api = path => {
+    if (path.includes('/artifacts?')) return { total_count: 1, artifacts: [{ id: 3, expired: false, size_in_bytes: 10 }] };
+    assert.match(path, /runs\?(head_sha|status)=/);
+    const runs = path.includes('head_sha=' + sha) ? [prior, current] :
+      path.includes('status=in_progress') ? [current] : busy && path.includes('status=queued') ? [{ id: 4 }] : [];
+    return { total_count: runs.length, workflow_runs: runs };
+  };
+  const read = () => usage({ repo: 'example/app', privateOnly: true, workflow: prior.path, sha, runId: '2', api });
+  const demand = { minutes: {}, mib: 3 };
+  const used = await read();
+  assert.throws(() => reserve(used, demand, { liveMiB: 4 }), /recovery/);
+  reserve(used, demand, { liveMiB: 4 }, true);
+  assert.throws(() => reserve(used, demand, { liveMiB: 3 }, true), /artifact/);
+  prior.conclusion = 'success';
+  const awaited = await read();
+  assert.throws(() => reserve(awaited, demand, { liveMiB: 4 }, true), /Already released/);
+  busy = true;
+  await assert.rejects(read, /Another run/);
+});

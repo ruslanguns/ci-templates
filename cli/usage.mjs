@@ -23,11 +23,25 @@ async function list(api, path, key, max) {
   }
 }
 
-export async function usage({ repo, workflow, sha, runId, now = new Date(), api = gh }) {
+export async function usage({ repo, workflow, sha, runId, privateOnly = false, now = new Date(), api = gh }) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Expected owner/repository');
   const root = 'repos/' + repo + '/actions/';
   const month = now.toISOString().slice(0, 7);
-  const runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 500);
+  // Only hosted or mixed plans need the account of monthly job minutes.
+  // Private plans still share storage and must detect prior attempts across month boundaries.
+  let runs;
+  if (privateOnly) {
+    if (!/^[a-f0-9]{40}$/.test(sha) || !workflow) throw new Error('Missing release identity');
+    runs = await list(api, root + 'runs?head_sha=' + sha, 'workflow_runs', 500);
+    for (const status of ['in_progress', 'queued', 'waiting', 'pending', 'requested']) {
+      const active = await list(api, root + 'runs?status=' + status, 'workflow_runs', 500);
+      if (active.some(run => !Number.isSafeInteger(run.id) || String(run.id) !== String(runId))) {
+        throw new Error('Another run is active. Check capacity when it finishes.');
+      }
+    }
+  } else {
+    runs = await list(api, root + 'runs?created=%3E%3D' + month + '-01', 'workflow_runs', 500);
+  }
   const artifacts = await list(api, root + 'artifacts', 'artifacts', 1000);
   const minutes = {};
   let privateMinutes = 0;
@@ -47,6 +61,8 @@ export async function usage({ repo, workflow, sha, runId, now = new Date(), api 
       previous.push({ id: run.id, result: run.conclusion });
     }
   }
+
+  if (privateOnly) return { liveMiB: Math.ceil(bytes / 1048576), previous };
 
   // Bounded batches avoid a serial round trip per run. Never trust a saved
   // monthly total for a release. Failed requests stop the next batch.
