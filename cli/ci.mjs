@@ -91,7 +91,7 @@ async function main() {
     }
     return;
   }
-  const readUsage = () => usage({ repo, workflow, sha, runId: process.env.GITHUB_RUN_ID });
+  const readUsage = (privateOnly = false) => usage({ privateOnly, repo, workflow, sha, runId: process.env.GITHUB_RUN_ID });
   if (command === 'usage') return print(await readUsage());
   const source = workflow ? readFileSync(workflow, 'utf8') : null;
   const demand = source && measure(source);
@@ -113,12 +113,12 @@ async function main() {
   if (command === 'guard' && process.env.GITHUB_ACTIONS === 'true' &&
       (workflow !== process.env.GITHUB_WORKFLOW_REF?.split('@')[0].slice(repo.length + 1) ||
       repo !== process.env.GITHUB_REPOSITORY || sha !== process.env.GITHUB_SHA)) throw new Error('Unexpected release source');
-  const used = await readUsage();
+  const used = await readUsage(Object.keys(demand.minutes).length === 0);
   print({ used, demand: { minutes: demand.minutes, mib: demand.mib }, limits });
   reserve(used, demand, limits, values.recovery || (command === 'guard' && process.env.RECOVERY === 'true'));
   if (command === 'guard') {
     if (process.env.GITHUB_STEP_SUMMARY) {
-      const lines = ['### Repository usage for ' + used.month + ' UTC', '',
+      const lines = [used.month ? '### Repository usage for ' + used.month + ' UTC' : '### Private release storage', '',
         '| Resource | Observed | Reserved | Limit |', '|---|---:|---:|---:|',
         ...Object.entries(demand.minutes).map(([os, cap]) =>
           '| ' + os + ' min | ' + (used.minutes[os] ?? 0) + ' | ' + cap + ' | ' + limits.minutes[os] + ' |'),
