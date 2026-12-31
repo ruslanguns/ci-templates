@@ -56,6 +56,8 @@ For local use run `node ../ci-templates/publish-extension/run.mjs` from the app 
 
 Before publication, run `bash publish-extension/safari.sh export "$PWD/app-safari.zip" 1.2.3 "$PWD/app.pkg"` on the configured Mac. Set the app name, bundle ID and team above. Override `SAFARI_EXTENSION_ID` if the extension suffix differs from `.Extension`. This checks both signed bundles and the installer without fastlane or an upload. Use a new output path.
 
+Xcode uses its local account by default. On a trusted Mac, set `SAFARI_XCODE_AUTH=api` and `ASC_KEY_PATH` to an absolute fastlane distribution key JSON path for API provisioning. Xcode can update signing assets. It still needs signing identities or cloud signing permission. The temporary private key is removed after each invocation. Keep administrative keys out of this flow.
+
 For local Safari `status`, set `ASC_PASS_PREFIX` instead of `ASC_KEY_PATH`. The process reads `issuer-id`, `distribution/key-id` and `distribution/private-key` under that password-store prefix in memory. An existing version such as `1.0` may return `draft`. A different open draft returns `blocked`. Resolve the listing before submitting. Pass access is disabled on Actions and for submissions.
 
 ## Localized listings

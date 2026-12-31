@@ -36,7 +36,12 @@ if [[ ${SAFARI_USE_EXTENSION_ICON:-} == true ]]; then
 fi
 project=$(find native -name '*.xcodeproj' -print -quit)
 test -n "$project"
-xcodebuild -project "$project" -scheme "$name" -configuration Release \
+case "${SAFARI_XCODE_AUTH:-account}" in
+  account) build=(xcodebuild) ;;
+  api) build=(node "$here/safari-xcode.mjs") ;;
+  *) echo 'Choose account or api for Safari signing.' >&2; exit 1 ;;
+esac
+"${build[@]}" -project "$project" -scheme "$name" -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$PWD/app.xcarchive" \
   -allowProvisioningUpdates DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
   CODE_SIGN_IDENTITY="Apple Development" ENABLE_APP_SANDBOX=YES \
@@ -58,7 +63,7 @@ cat > export.plist <<PLIST
 <key>signingStyle</key><string>automatic</string>
 </dict></plist>
 PLIST
-xcodebuild -exportArchive -archivePath "$PWD/app.xcarchive" -exportPath "$PWD/package" \
+"${build[@]}" -exportArchive -archivePath "$PWD/app.xcarchive" -exportPath "$PWD/package" \
   -exportOptionsPlist export.plist -allowProvisioningUpdates
 set -- package/*.pkg
 [[ $# == 1 && -f $1 ]]
@@ -74,7 +79,7 @@ verify_bundle() {
   [[ $(plutil -extract CFBundleIdentifier raw "$info") == "$id" ]]
   [[ $(plutil -extract CFBundleShortVersionString raw "$info") == "$version" ]]
   [[ $(plutil -extract CFBundleVersion raw "$info") == "$version" ]]
-  codesign -d --entitlements - "$bundle" > entitlements.plist
+  codesign -d --entitlements - --xml "$bundle" > entitlements.plist
   [[ $(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' entitlements.plist) == true ]]
 }
 verify_bundle "$app" "$SAFARI_BUNDLE_ID"
